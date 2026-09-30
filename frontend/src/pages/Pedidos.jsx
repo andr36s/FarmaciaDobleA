@@ -1,0 +1,364 @@
+// ── Pedidos: búsqueda lineal vs binaria, crear pedido y listado ──
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  buscarPedido,
+  crearPedido,
+  obtenerPedidos,
+  obtenerClientes,
+  obtenerProductos,
+  obtenerGrafo,
+} from "../api/cliente.js";
+import { pesos, fechaHora, fechaCorta, entero } from "../utils/formato.js";
+
+const ESTADOS = [
+  { valor: "", texto: "Todos" },
+  { valor: "pendiente", texto: "Pendientes" },
+  { valor: "entregado", texto: "Entregados" },
+  { valor: "cancelado", texto: "Cancelados" },
+];
+
+export default function Pedidos() {
+  const [clientes, setClientes] = useState([]);
+  const [productos, setProductos] = useState([]);
+  const [comunas, setComunas] = useState({}); // id → nombre
+  const [error, setError] = useState(null);
+  const [recarga, setRecarga] = useState(0); // al crear un pedido se refresca la lista
+
+  useEffect(() => {
+    Promise.all([obtenerClientes(), obtenerProductos(), obtenerGrafo()])
+      .then(([c, p, g]) => {
+        setClientes(c);
+        setProductos(p);
+        setComunas(Object.fromEntries(g.nodos.map((n) => [n.id, n.nombre])));
+      })
+      .catch((e) => setError(e.message));
+  }, []);
+
+  const nombreCliente = useMemo(
+    () => Object.fromEntries(clientes.map((c) => [c.codigo, c.nombre])),
+    [clientes]
+  );
+
+  return (
+    <section>
+      <header className="encabezado">
+        <div>
+          <h1>Pedidos</h1>
+          <p className="texto-suave">Buscar por código, registrar un pedido nuevo y consultar el historial.</p>
+        </div>
+      </header>
+
+      {error && <div className="aviso aviso-error">{error}</div>}
+
+      <Buscador comunas={comunas} nombreCliente={nombreCliente} />
+
+      <div className="pedidos-grid">
+        <FormularioPedido
+          clientes={clientes}
+          productos={productos}
+          comunas={comunas}
+          alCrear={() => setRecarga((r) => r + 1)}
+        />
+        <ListaPedidos recarga={recarga} comunas={comunas} nombreCliente={nombreCliente} />
+      </div>
+    </section>
+  );
+}
+
+// ── Búsqueda: ejecuta las dos versiones y compara las operaciones ──
+function Buscador({ comunas, nombreCliente }) {
+  const [codigo, setCodigo] = useState("");
+  const [resultados, setResultados] = useState(null);
+  const [error, setError] = useState(null);
+  const [buscando, setBuscando] = useState(false);
+
+  async function buscar(evento) {
+    evento.preventDefault();
+    if (!codigo) return;
+    setBuscando(true);
+    setError(null);
+    try {
+      const [lineal, binaria] = await Promise.all([
+        buscarPedido(codigo, "lineal"),
+        buscarPedido(codigo, "binaria"),
+      ]);
+      setResultados({ lineal, binaria });
+    } catch (e) {
+      setError(e.message);
+      setResultados(null);
+    } finally {
+      setBuscando(false);
+    }
+  }
+
+  const pedido = resultados?.lineal.pedido;
+  const maxOps = resultados ? Math.max(resultados.lineal.operaciones, resultados.binaria.operaciones, 1) : 1;
+
+  return (
+    <div className="panel">
+      <div className="panel-cabecera">
+        <h2>Buscar pedido por código</h2>
+        <span className="texto-suave">Se ejecutan las dos búsquedas sobre la lista ordenada por código</span>
+      </div>
+
+      <form className="fila-formulario" onSubmit={buscar}>
+        <input
+          className="campo"
+          type="number"
+          min="1"
+          placeholder="Ej. 1500"
+          value={codigo}
+          onChange={(e) => setCodigo(e.target.value)}
+          aria-label="Código del pedido"
+        />
+        <button className="boton boton-primario" disabled={buscando || !codigo}>
+          {buscando ? "Buscando…" : "Buscar"}
+        </button>
+      </form>
+
+      {error && <div className="aviso aviso-error">{error}</div>}
+
+      {resultados && (
+        <>
+          <div className="comparacion">
+            {[
+              { clave: "lineal", titulo: "Búsqueda lineal", bigO: "O(n)", color: "ambar" },
+              { clave: "binaria", titulo: "Búsqueda binaria", bigO: "O(log n)", color: "verde" },
+            ].map(({ clave, titulo, bigO, color }) => {
+              const r = resultados[clave];
+              return (
+                <div key={clave} className={`comparacion-item comparacion-${color}`}>
+                  <div className="comparacion-cabecera">
+                    <strong>{titulo}</strong>
+                    <span className="etiqueta">{bigO}</span>
+                  </div>
+                  <span className="comparacion-ops">{entero(r.operaciones)}</span>
+                  <span className="texto-suave">comparaciones sobre {entero(r.n)} pedidos</span>
+                  <div className="barra">
+                    <div className="barra-relleno" style={{ width: `${(r.operaciones / maxOps) * 100}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {pedido ? (
+            <div className="pedido-encontrado">
+              <div>
+                <strong>Pedido #{pedido.codigo}</strong> <EstadoPedido estado={pedido.estado} />
+                <p className="texto-suave">
+                  {nombreCliente[pedido.clienteCodigo] ?? `Cliente ${pedido.clienteCodigo}`} ·{" "}
+                  {comunas[pedido.comunaDestino] ?? pedido.comunaDestino} · {fechaHora(pedido.fechaCreacion)} ·
+                  índice {resultados.lineal.posicion} en la lista ordenada
+                </p>
+              </div>
+              <ul className="items">
+                {/* Se usa el índice en la key: el formulario permite repetir un producto en dos filas. */}
+                {pedido.items.map((it, i) => (
+                  <li key={`${it.productoCodigo}-${i}`}>
+                    {it.cantidad} × {it.nombre} <span>{pesos(it.cantidad * it.precioUnitario)}</span>
+                  </li>
+                ))}
+                <li className="items-total">
+                  Total <span>{pesos(pedido.total)}</span>
+                </li>
+              </ul>
+            </div>
+          ) : (
+            <div className="aviso aviso-info">
+              No existe un pedido con código {resultados.lineal.codigo}. Aun así, ambas búsquedas tuvieron que
+              trabajar: este es su peor caso.
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ── Formulario para registrar un pedido (entra al final de la cola) ──
+function FormularioPedido({ clientes, productos, comunas, alCrear }) {
+  const [clienteCodigo, setClienteCodigo] = useState("");
+  const [items, setItems] = useState([{ productoCodigo: "", cantidad: 1 }]);
+  const [enviando, setEnviando] = useState(false);
+  const [aviso, setAviso] = useState(null);
+
+  const precio = useMemo(() => Object.fromEntries(productos.map((p) => [p.codigo, p.precio])), [productos]);
+  const total = items.reduce((s, it) => s + (precio[it.productoCodigo] ?? 0) * (Number(it.cantidad) || 0), 0);
+  const cliente = clientes.find((c) => c.codigo === Number(clienteCodigo));
+  const valido = cliente && items.every((it) => it.productoCodigo && Number(it.cantidad) >= 1);
+
+  const cambiarItem = (i, campo, valor) =>
+    setItems((lista) => lista.map((it, k) => (k === i ? { ...it, [campo]: valor } : it)));
+
+  async function enviar(evento) {
+    evento.preventDefault();
+    setEnviando(true);
+    setAviso(null);
+    try {
+      const r = await crearPedido({
+        clienteCodigo: Number(clienteCodigo),
+        items: items.map((it) => ({ productoCodigo: Number(it.productoCodigo), cantidad: Number(it.cantidad) })),
+      });
+      setAviso({
+        tipo: "exito",
+        texto: `Pedido #${r.pedido.codigo} creado por ${pesos(r.pedido.total)}. Quedó de ${r.posicionEnCola} en la cola.`,
+      });
+      setItems([{ productoCodigo: "", cantidad: 1 }]);
+      alCrear();
+    } catch (e) {
+      setAviso({ tipo: "error", texto: e.message });
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <form className="panel formulario" onSubmit={enviar}>
+      <div className="panel-cabecera">
+        <h2>Nuevo pedido</h2>
+        <span className="texto-suave">Se encola al final</span>
+      </div>
+
+      <label className="etiqueta-campo">
+        Cliente
+        <select className="campo" value={clienteCodigo} onChange={(e) => setClienteCodigo(e.target.value)} required>
+          <option value="">Selecciona un cliente…</option>
+          {clientes.map((c) => (
+            <option key={c.codigo} value={c.codigo}>
+              {c.nombre} — {comunas[c.comuna] ?? c.comuna}
+            </option>
+          ))}
+        </select>
+      </label>
+      {cliente && <p className="texto-suave">📍 Se entregará en {comunas[cliente.comuna] ?? cliente.comuna}</p>}
+
+      <span className="etiqueta-campo">Productos</span>
+      {items.map((it, i) => (
+        <div key={i} className="fila-item">
+          <select
+            className="campo"
+            value={it.productoCodigo}
+            onChange={(e) => cambiarItem(i, "productoCodigo", e.target.value)}
+            required
+            aria-label={`Producto ${i + 1}`}
+          >
+            <option value="">Producto…</option>
+            {productos.map((p) => (
+              <option key={p.codigo} value={p.codigo}>
+                {p.nombre} ({pesos(p.precio)})
+              </option>
+            ))}
+          </select>
+          <input
+            className="campo campo-cantidad"
+            type="number"
+            min="1"
+            max="99"
+            value={it.cantidad}
+            onChange={(e) => cambiarItem(i, "cantidad", e.target.value)}
+            aria-label={`Cantidad ${i + 1}`}
+          />
+          <button
+            type="button"
+            className="boton boton-icono"
+            onClick={() => setItems((lista) => lista.filter((_, k) => k !== i))}
+            disabled={items.length === 1}
+            aria-label="Quitar producto"
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="boton boton-secundario"
+        onClick={() => setItems((lista) => [...lista, { productoCodigo: "", cantidad: 1 }])}
+        disabled={items.length >= 5}
+      >
+        + Agregar producto
+      </button>
+
+      <div className="formulario-pie">
+        <span>
+          Total: <strong>{pesos(total)}</strong>
+        </span>
+        <button className="boton boton-primario" disabled={!valido || enviando}>
+          {enviando ? "Guardando…" : "Crear pedido"}
+        </button>
+      </div>
+      {aviso && <div className={`aviso aviso-${aviso.tipo}`}>{aviso.texto}</div>}
+    </form>
+  );
+}
+
+// ── Listado de pedidos con filtro por estado ──
+function ListaPedidos({ recarga, comunas, nombreCliente }) {
+  const [estado, setEstado] = useState("");
+  const [datos, setDatos] = useState(null);
+  const [error, setError] = useState(null);
+
+  const cargar = useCallback(() => {
+    obtenerPedidos({ estado, limite: 50 })
+      .then((d) => {
+        setDatos(d);
+        setError(null);
+      })
+      .catch((e) => setError(e.message));
+  }, [estado]);
+
+  useEffect(cargar, [cargar, recarga]);
+
+  return (
+    <div className="panel">
+      <div className="panel-cabecera">
+        <h2>Últimos pedidos</h2>
+        <select className="campo campo-pequeno" value={estado} onChange={(e) => setEstado(e.target.value)} aria-label="Filtrar por estado">
+          {ESTADOS.map((e) => (
+            <option key={e.valor} value={e.valor}>{e.texto}</option>
+          ))}
+        </select>
+      </div>
+      {error && <div className="aviso aviso-error">{error}</div>}
+      {!datos && !error && <p className="cargando">Cargando pedidos…</p>}
+      {datos && (
+        <>
+          <p className="texto-suave">
+            Mostrando {datos.pedidos.length} de {entero(datos.total)}
+          </p>
+          <div className="tabla-contenedor">
+            <table className="tabla">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Cliente</th>
+                  <th>Comuna</th>
+                  <th className="derecha">Total</th>
+                  <th>Estado</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody>
+                {datos.pedidos.map((p) => (
+                  <tr key={p.codigo}>
+                    <td><strong>#{p.codigo}</strong></td>
+                    <td>{nombreCliente[p.clienteCodigo] ?? p.clienteCodigo}</td>
+                    <td>{comunas[p.comunaDestino] ?? p.comunaDestino}</td>
+                    <td className="derecha">{pesos(p.total)}</td>
+                    <td><EstadoPedido estado={p.estado} /></td>
+                    <td className="texto-suave">{fechaCorta(p.fechaCreacion)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function EstadoPedido({ estado }) {
+  return <span className={`insignia insignia-${estado}`}>{estado}</span>;
+}

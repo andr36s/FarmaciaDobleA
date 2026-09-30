@@ -1,0 +1,367 @@
+# Guía de sustentación — FarmaciaDobleA
+
+Este documento explica **cómo funciona el proyecto por dentro**, en lenguaje sencillo y señalando el archivo donde está cada cosa. Al final hay un guion corto para la demo y 10 preguntas probables del profesor con su respuesta.
+
+> Regla del proyecto: la cola, la pila, el grafo, Dijkstra, las búsquedas, la recursión, la progresión y la regresión están **programados a mano**, sin librerías.
+
+---
+
+## 1. La idea en una frase
+
+Los pedidos esperan en una **cola**; al atender uno, **Dijkstra** calcula la ruta más corta desde la farmacia hasta el cliente, se calcula la **gasolina** del viaje y la acción se guarda en una **pila** para poder deshacerla.
+
+```
+ POST /pedidos ──► COLA (FIFO) ──► atender ──► Dijkstra desde la sede ──► ruta y km
+                                      │                                      │
+                                      │                              gasolina (litros, $)
+                                      ▼                                      │
+                            PILA de acciones ◄───────── se apila la acción ◄─┘
+                                      │
+                               deshacer (tope)
+```
+
+| Qué | Dónde |
+|---|---|
+| Estructuras | `backend/src/estructuras/` (`Cola.js`, `Pila.js`, `Grafo.js`, `dijkstra.js`) |
+| Integración (el corazón) | `backend/src/servicios/despacho.js` |
+| Gasolina | `backend/src/servicios/combustible.js` |
+| Algoritmos con conteo de operaciones | `backend/src/algoritmos/` |
+| Progresión y regresión | `backend/src/analisis/` |
+| Datos del mapa (comunas y vías) | `backend/src/seed/fijos.js` |
+| Pantalla principal de la demo | `frontend/src/pages/Despacho.jsx` |
+
+---
+
+## 2. Estructuras de datos
+
+### 2.1 Cola (FIFO) — `backend/src/estructuras/Cola.js`
+
+**Para qué:** guardar los pedidos pendientes. El primero que llega es el primero que se atiende (*First In, First Out*), como la fila de un banco.
+
+**Cómo está hecha:** con un **objeto** y dos índices, no con un arreglo y `shift()`.
+
+```
+elementos = { 5: pedido1001, 6: pedido1002, 7: pedido1003 }
+cabeza = 5  (el frente)        cola = 8  (la siguiente posición libre)
+tamaño = cola − cabeza = 3
+```
+
+| Método | Qué hace | Costo |
+|---|---|---|
+| `encolar(x)` | guarda en `elementos[cola]` y hace `cola++` | O(1) |
+| `desencolar()` | toma `elementos[cabeza]`, lo borra y hace `cabeza++` | O(1) |
+| `frente()`, `tamano()`, `estaVacia()` | solo leen los índices | O(1) |
+| `toArray()` | copia del frente al final (para mostrarla) | O(n) |
+| `devolverAlFrente(x)` | hace `cabeza--` y guarda ahí | O(1) |
+
+**¿Por qué no `Array.shift()`?** Porque `shift()` saca el primer elemento y **corre todos los demás una posición**: con n pedidos cuesta O(n). Con los índices solo se mueve un número.
+
+**`devolverAlFrente` es una excepción controlada al FIFO.** Una cola normal no deja meter elementos por delante. Solo la usa `despacho.js`, en dos casos: en "deshacer", para que un pedido atendido o cancelado por error recupere el primer lugar que tenía y no se vaya al final; y cuando atender o cancelar fallan al guardar en MongoDB, para que el pedido que ya se había sacado vuelva a su lugar. Los índices pueden quedar negativos (`cabeza = -1`), pero como `elementos` es un objeto no hay problema.
+
+### 2.2 Pila (LIFO) — `backend/src/estructuras/Pila.js`
+
+**Para qué:** el historial de acciones del despacho. "Deshacer" siempre revierte la **última** acción (*Last In, First Out*), como una pila de platos.
+
+Está hecha igual: un objeto y un contador `tope`.
+
+| Método | Costo |
+|---|---|
+| `push(x)`: guarda en `elementos[tope]` y hace `tope++` | O(1) |
+| `pop()`: hace `tope--`, devuelve y borra ese elemento | O(1) |
+| `peek()`, `tamano()`, `estaVacia()` | O(1) |
+| `toArray()`: devuelve del tope a la base, lo más reciente primero | O(n) |
+
+Cada acción que se apila tiene esta forma:
+
+```js
+{ tipo: "ATENDER", pedidoCodigo: 2400, entregaId, km: 6, litros: 0.17, costo: 737, pedido, fecha }
+{ tipo: "CANCELAR", pedidoCodigo: 2401, pedido, fecha }
+```
+
+Se guarda una copia del `pedido` para poder devolverlo a la cola al deshacer.
+
+### 2.3 Grafo — `backend/src/estructuras/Grafo.js`
+
+**Para qué:** representar el mapa. Cada **comuna** es un nodo (16 en total) y cada **vía** entre dos comunas es una arista con peso en **km** (25 en total, definidas en `backend/src/seed/fijos.js`).
+
+- **No dirigido:** si hay vía de A a B, también la hay de B a A. `agregarArista` la registra en ambos sentidos.
+- **Ponderado:** cada arista tiene su distancia en km.
+- **Lista de adyacencia con `Map`:** a cada comuna le corresponde la lista de sus vecinas.
+
+```
+"candelaria" → [ {aranjuez, 3}, {villahermosa, 2.5}, {buenosaires, 2}, {laureles, 3}, {poblado, 4.5} ]
+```
+
+**¿Por qué lista y no matriz de adyacencia?** Una matriz 16×16 tendría 256 casillas, casi todas vacías, porque cada comuna solo conecta con 2 a 5 vecinas. La lista ocupa O(V + E) y la matriz O(V²).
+
+---
+
+## 3. Dijkstra paso a paso — `backend/src/estructuras/dijkstra.js`
+
+**Objetivo:** la distancia más corta desde la sede (**La Candelaria**) hasta **todas** las comunas.
+
+**Idea:** se mantiene la mejor distancia conocida a cada comuna. En cada paso:
+
+1. **Elegir** la comuna **no visitada** con menor distancia y marcarla como visitada. Su distancia ya es definitiva: como no hay distancias negativas, ningún otro camino puede mejorarla.
+2. **Relajar** sus vecinas: si llegar a una vecina pasando por la comuna actual es más corto que lo que se tenía, se actualiza su distancia y se guarda de dónde se vino (`previos`).
+
+Al inicio, todas las distancias son ∞, salvo la de la sede, que es 0.
+
+### Traza real sobre nuestro grafo (salida del programa)
+
+| Paso | Se fija | Distancia | Distancias que mejoran |
+|---|---|---|---|
+| 1 | candelaria | 0 | aranjuez ∞→3; villahermosa ∞→2,5; buenosaires ∞→2; laureles ∞→3; poblado ∞→4,5 |
+| 2 | buenosaires | 2 | — (villahermosa por aquí sería 4 > 2,5; poblado sería 6 > 4,5) |
+| 3 | villahermosa | 2,5 | manrique ∞→5,5 |
+| 4 | aranjuez | 3 | santacruz ∞→5,2; **manrique 5,5→5**; castilla ∞→6 |
+| 5 | laureles | 3 | robledo ∞→6,5; america ∞→5; belen ∞→6 |
+| 6 | poblado | 4,5 | guayabal ∞→8 |
+| 7 | manrique | 5 | popular ∞→7,5 |
+| 8 | america | 5 | sanjavier ∞→7,5 |
+| 9 | santacruz | 5,2 | **popular 7,5→7,2** |
+| 10 | castilla | 6 | doce ∞→8,5 |
+| 11 | belen | 6 | — |
+| 12 | robledo | 6,5 | — |
+| 13 | popular | 7,2 | — |
+| 14 | sanjavier | 7,5 | — |
+| 15 | guayabal | 8 | — |
+| 16 | doce | 8,5 | — |
+
+Los pasos 4 y 9 muestran lo esencial de Dijkstra: **una distancia provisional puede mejorar**. Popular primero valía 7,5 (por Manrique) y luego bajó a 7,2 (por Santa Cruz). En el paso 2, Aranjuez y Laureles también estaban a 3 km, pero Buenos Aires (2 km) salió primero porque era la menor. Cuando hay empate se elige la comuna que aparece primero en la lista de nodos.
+
+### Reconstruir el camino — `reconstruirCamino(previos, destino)`
+
+Se sigue `previos` hacia atrás desde el destino hasta la sede y luego se invierte la lista:
+
+```
+popular → santacruz → aranjuez → candelaria (su previo es null)
+invertido: candelaria → aranjuez → santacruz → popular = 3 + 2,2 + 2 = 7,2 km
+```
+
+### Complejidad
+
+- El ciclo principal se repite V veces, y en cada vuelta busca el mínimo recorriendo los V nodos: **V² = 16² = 256** comparaciones.
+- La relajación revisa cada arista en ambos sentidos: **2E = 50**.
+- **Total: 256 + 50 = 306 operaciones.** Es exactamente el número que muestra la app. Por eso es **O(V²)**.
+- Con un montículo (heap) bajaría a O((V + E) log V), pero con 16 comunas el arreglo es más simple y suficiente.
+
+**Detalle:** las distancias se redondean a 2 decimales en cada suma, porque en JavaScript `3 + 2.2 = 5.200000000000001`.
+
+**Cómo sabemos que está bien:** `backend/test/dijkstra.test.js` compara las 16 distancias con **Bellman-Ford**, otro algoritmo que no comparte código, y verifica que cada tramo del camino sea una vía real y que los tramos sumen la distancia.
+
+---
+
+## 4. Conteo de operaciones y Big O — `backend/src/algoritmos/`
+
+Cada función devuelve `{ resultado, operaciones }`. El benchmark (`benchmark.js`) genera n pedidos **en memoria** (`generador.js`), ejecuta las 4 funciones y compara las operaciones con el valor teórico. En la app está en la página **Análisis**.
+
+**Números reales de una ejecución:**
+
+| n | Lineal (peor) | Binaria (peor) | Total iterativo | Recursivo (llamadas) | Profundidad |
+|---|---|---|---|---|---|
+| 10 | 10 | 4 | 10 | 19 | 5 |
+| 100 | 100 | 7 | 100 | 199 | 8 |
+| 1.000 | 1.000 | 10 | 1.000 | 1.999 | 11 |
+| 10.000 | 10.000 | 14 | 10.000 | 19.999 | 15 |
+
+### 4.1 Búsqueda lineal — `busqueda.js`, `busquedaLineal` → **O(n)**
+
+Revisa los pedidos uno por uno; cada revisión es **una comparación**.
+
+- **Peor caso** (el código no existe): n comparaciones. Si n se multiplica por 10, las comparaciones también: crecen **en proporción a n**.
+- **Caso promedio:** si el pedido puede estar en cualquier posición i con la misma probabilidad, encontrarlo cuesta i comparaciones. El promedio es
+
+```
+(1 + 2 + 3 + … + n) / n  =  (Σ i, de i=1 a n) / n  =  [n(n+1)/2] / n  =  (n + 1) / 2
+```
+
+Con n = 10.000 son 5.000,5 comparaciones en promedio. Como (n+1)/2 = ½n + ½ y en Big O se ignoran las constantes, **sigue siendo O(n)**.
+
+### 4.2 Búsqueda binaria — `busqueda.js`, `busquedaBinaria` → **O(log n)**
+
+**Requiere la lista ordenada** por código. Mira el elemento del medio: si es el buscado, termina; si no, descarta la mitad donde no puede estar.
+
+```
+n → n/2 → n/4 → … → 1      después de k pasos quedan n/2ᵏ;  n/2ᵏ = 1  ⟹  k = log₂ n
+```
+
+Hace como máximo **⌊log₂ n⌋ + 1** comparaciones: 4, 7, 10 y 14 en la tabla. Multiplicar n por 10 solo suma unas 3,3 comparaciones (log₂ 10 ≈ 3,32). Con 10.000 pedidos hace 14 comparaciones contra 10.000 de la lineal: **714 veces menos**.
+
+Por eso el seed numera los pedidos 1001, 1002, … **en orden de llegada**: así la lista ordenada por código está lista para la búsqueda binaria.
+
+### 4.3 Total de productos iterativo — `totales.js` → **O(n)**
+
+Suma las cantidades de los ítems de cada pedido. Se cuenta **una operación por pedido**, porque cada pedido tiene como máximo 5 ítems, que es una constante. Total: Σ 1 (de 1 a n) = **n**.
+
+### 4.4 Total de productos recursivo — `recursivo.js` → **O(n)**
+
+**Divide y vencerás:** se parte la lista a la mitad, se suma cada mitad de forma recursiva y se combinan los dos resultados.
+
+- **Caso base:** un solo pedido devuelve sus unidades.
+- **Recurrencia:** T(n) = 2·T(n/2) + O(1).
+- El árbol de llamadas tiene n hojas y n − 1 nodos internos: 1 + 2 + 4 + … + n ≈ **2n − 1 llamadas**. Por ejemplo, con 10.000 pedidos son 19.999. Es O(n), porque el 2 es una constante.
+- **La profundidad es ⌈log₂ n⌉ + 1** (15 con n = 10.000).
+
+**¿Por qué no recursión de uno en uno** (`f(i) = pedido[i] + f(i+1)`)? Porque haría n llamadas **anidadas**, y con 10.000 JavaScript lanza `Maximum call stack size exceeded`. Dividiendo a la mitad, la pila solo crece log₂ n. La prueba `totales.test.js` lo comprueba con 200.000 pedidos.
+
+---
+
+## 5. Progresión aritmética (fidelización) — `backend/src/analisis/progresion.js`
+
+**Enunciado:** un cliente pide 2 productos la primera semana, 4 la segunda, 6 la tercera… ¿Cuándo llega a pedir 42, 72 y 120 productos para darle un descuento?
+
+Es una progresión aritmética con a₁ = 2 y d = 2:
+
+```
+Término n:   aₙ = a₁ + (n − 1)·d
+Despeje:     aₙ ≥ L  ⟹  n = ⌈(L − a₁) / d⌉ + 1
+Acumulado:   Sₙ = n·(a₁ + aₙ) / 2
+```
+
+| Límite | Cálculo | Semana | ≈ Meses | Descuento |
+|---|---|---|---|---|
+| 42 | (42 − 2)/2 + 1 | **21** | 4,8 | 5 % |
+| 72 | (72 − 2)/2 + 1 | **36** | 8,3 | 10 % |
+| 120 | (120 − 2)/2 + 1 | **60** | 13,8 | 15 % |
+
+- **Redondeo hacia arriba (⌈ ⌉):** si el límite no cae exacto en un término (por ejemplo 43), se toma la primera semana que lo **supera**.
+- **Complejidad O(1):** la fórmula da la semana directamente, sin recorrer las anteriores.
+- **Si se midiera por acumulado** (`semanaPorAcumulado`, que resuelve la ecuación cuadrática Sₙ ≥ L), los límites se alcanzarían en las semanas **6, 8 y 11**. Eso regalaría descuentos casi de inmediato. Por eso la conclusión de la app recomienda medir por pedido semanal.
+
+---
+
+## 6. Regresión lineal (predicción) — `backend/src/analisis/regresion.js`
+
+**Enunciado:** predecir cuántos pedidos habrá dentro de 2, 5 y 7 días.
+
+**Datos:** la ruta `GET /analisis/regresion` (`backend/src/routes/analisis.routes.js`) cuenta los pedidos creados cada día de los últimos 30 días. Día x = 0 es hace 29 días y x = 29 es hoy.
+
+**Mínimos cuadrados:** se busca la recta y = m·x + b que hace más pequeña la suma de los errores al cuadrado Σ(yᵢ − ŷᵢ)².
+
+```
+m = (n·Σxy − Σx·Σy) / (n·Σx² − (Σx)²)
+b = (Σy − m·Σx) / n
+R² = 1 − SSres / SStot
+```
+
+**Ejemplo de una ejecución:** y = 1,11x + 31,42, con R² = 0,915.
+- **m = 1,11:** cada día llegan en promedio 1,11 pedidos más que el día anterior. El seed genera cerca de 30 + 1,2·día con ruido aleatorio, así que el resultado es coherente.
+- **b = 31,42:** los pedidos estimados para el primer día (x = 0).
+- **R² = 91,5 %:** esa parte de la variación la explica la tendencia; el resto es ruido.
+- **Predicción a 7 días:** x = 29 + 7 = 36, así que y = 1,11·36 + 31,42 ≈ **71 pedidos**.
+
+Complejidad: **O(n)**, porque se recorren los puntos dos veces (una para las sumatorias y otra para R²).
+
+**Limitación:** supone que la tendencia se mantiene. Es más confiable a pocos días que a muchos.
+
+---
+
+## 7. Integración: atender, cancelar y deshacer — `backend/src/servicios/despacho.js`
+
+El servicio mantiene **en memoria**: `cola`, `pila`, `grafo` y los acumulados (km, litros, costo, entregas).
+
+### 7.1 Al arrancar el servidor: `inicializar()`
+
+1. Construye el **grafo** leyendo los nodos y aristas de MongoDB.
+2. **Encola** los pedidos con estado `pendiente`, del más antiguo al más reciente.
+3. Recalcula los **acumulados** sumando las `Entrega` guardadas.
+
+### 7.2 `atender()`
+
+```
+1. cola vacía → error 400 "La cola está vacía"
+2. pedido = cola.desencolar()                       ← FIFO, O(1)
+3. dijkstra(grafo, sede) → distancias y previos    ← O(V²)
+4. ruta = reconstruirCamino(previos, comunaDestino)
+5. distanciaTotal = 2 × distanciaIda               ← ida y vuelta
+6. { litros, costo } = calcularCombustible(...)    ← combustible.js
+7. guardar Entrega en MongoDB; pedido → 'entregado'
+8. kmAcumulados += distanciaTotal (también litros y costo)
+9. pila.push({ tipo: 'ATENDER', pedidoCodigo, entregaId, km, ... })
+```
+
+**Ejemplo real:** pedido #2400 hacia Laureles-Estadio.
+- Ruta: La Candelaria → Laureles-Estadio = 3 km de ida.
+- Ida y vuelta: **6 km**.
+- Gasolina: 6 ÷ 35 km/L = **0,17 L**.
+- Costo: 0,1714… L × $4.300 = **$737**.
+
+Si algo falla a mitad de camino (por ejemplo, la base de datos), el pedido **vuelve al frente** con `devolverAlFrente` y no se pierde.
+
+### 7.3 `cancelar()`
+
+Desencola el frente, marca el pedido como `cancelado` y apila `{ tipo: 'CANCELAR' }`. **No suma kilómetros.**
+
+### 7.4 `deshacer()`
+
+Saca el **tope** de la pila (LIFO) y lo revierte:
+
+| Acción deshecha | Qué se revierte |
+|---|---|
+| `ATENDER` | Se borra la `Entrega`, el pedido vuelve a `pendiente`, se **restan** los km, litros y costo, y el pedido vuelve al **frente** de la cola |
+| `CANCELAR` | El pedido vuelve a `pendiente` y al **frente** de la cola |
+
+**Flujo probado con requests reales:**
+
+| Paso | Cola (frente) | Pila (tope primero) | Km |
+|---|---|---|---|
+| estado | 2400, 2401, … (15) | vacía | 0 |
+| atender | 2401, 2402, … (14) | ATENDER 2400 | 6 |
+| atender | 2402, … (13) | ATENDER 2401, ATENDER 2400 | 16 |
+| deshacer | **2401**, 2402, … (14) | ATENDER 2400 | 6 |
+| cancelar | 2402, … (13) | CANCELAR 2401, ATENDER 2400 | 6 |
+| deshacer | **2401**, 2402, … (14) | ATENDER 2400 | 6 |
+
+### 7.5 Detalles de diseño
+
+- **Ejecución en serie (`enSerie`):** atender, cancelar, deshacer y crear esperan a MongoDB. Si llegaran dos clics a la vez podrían mezclarse, así que las operaciones se encadenan en una promesa para que cada una empiece cuando termina la anterior.
+- **La pila vive en memoria:** si el servidor se reinicia, la cola y los km se reconstruyen desde MongoDB, pero el historial de "deshacer" se pierde. Es una limitación aceptada y documentada.
+- **En el frontend** (`frontend/src/pages/Despacho.jsx`), el pedido sale animado de la cola, la ruta se dibuja en el mapa (`GrafoSVG.jsx`) con una moto que la recorre, y la pila crece o se reduce en vivo.
+
+---
+
+## 8. Guion sugerido para la demo (5 minutos)
+
+1. **Inicio:** explicar los 4 pasos (cola → Dijkstra → gasolina → pila).
+2. **Despacho:** pulsar *Atender* 2 o 3 veces y mostrar el pedido saliendo por el frente, la ruta en el mapa, los km, litros y costo, y la pila creciendo.
+3. *Deshacer:* el pedido vuelve **al frente** y los km bajan. Luego *Cancelar* y *Deshacer*.
+4. **Mapa:** elegir Popular y mostrar que la ruta es Candelaria → Aranjuez → Santa Cruz → Popular (7,2 km) y que Dijkstra hizo 306 operaciones.
+5. **Pedidos:** buscar el código 2000 y comparar lineal (1.000 comparaciones) contra binaria (unas 10).
+6. **Análisis:** ejecutar el benchmark, cambiar a escala logarítmica y leer la explicación con la sumatoria.
+7. **Fidelización y Predicción:** semanas 21, 36 y 60; recta de regresión y predicción a 7 días.
+8. Terminal: `npm test` → 44 pruebas pasan.
+
+---
+
+## 9. Preguntas probables del profesor
+
+**1. ¿Por qué la cola no usa `Array.shift()`?**
+Porque `shift()` corre todos los elementos una posición y cuesta O(n). Nuestra cola usa un objeto con dos índices (`cabeza` y `cola`): desencolar es solo `cabeza++`, O(1). Está en `Cola.js`.
+
+**2. `devolverAlFrente` rompe el FIFO, ¿no?**
+Sí, a propósito y de forma controlada. Solo la llama `despacho.js`, en dos casos: en "deshacer", porque un pedido atendido o cancelado por error debe recuperar el primer lugar que ya tenía y no ponerse al final; y cuando atender o cancelar fallan al guardar en la base de datos, para que el pedido no pierda su turno. Está documentado en `Cola.js`.
+
+**3. ¿Por qué Dijkstra es correcto? ¿Qué pasaría con distancias negativas?**
+Cuando se fija la comuna no visitada más cercana, su distancia ya no puede mejorar: cualquier otro camino pasaría por comunas que están igual o más lejos, y como las distancias son positivas, solo sumarían. Con pesos negativos esa garantía se rompe y habría que usar Bellman-Ford. Las distancias en km nunca son negativas. En las pruebas comparamos Dijkstra contra Bellman-Ford y dan lo mismo.
+
+**4. ¿Cuál es la complejidad de Dijkstra y por qué no usaron un heap?**
+O(V²): V vueltas y en cada una se busca el mínimo entre V nodos, más 2E relajaciones. Con V = 16 y E = 25 son exactamente 256 + 50 = 306 operaciones, lo que muestra la app. Con un heap sería O((V + E) log V), que solo vale la pena con mapas grandes. Aquí el arreglo es más simple de explicar y más que suficiente.
+
+**5. ¿Por qué la búsqueda binaria es O(log n) y qué necesita?**
+Cada comparación descarta la mitad: n, n/2, n/4… hasta 1, es decir, log₂ n pasos (máximo ⌊log₂ n⌋ + 1). Necesita la lista **ordenada** por código. Por eso los códigos se asignan en orden de llegada (1001, 1002, …) y la API trae los pedidos con `sort({ codigo: 1 })`.
+
+**6. Si la búsqueda lineal en promedio hace (n+1)/2, ¿por qué no es O(n/2)?**
+Porque Big O describe **cómo crece** el costo, no el número exacto. (n+1)/2 = ½n + ½: si n se duplica, el costo se duplica. Las constantes (½ y +½) se descartan, así que es O(n), igual que el peor caso.
+
+**7. ¿Por qué la recursión divide a la mitad y no avanza de uno en uno?**
+Una recursión de uno en uno hace n llamadas anidadas y con n = 10.000 desborda la pila de JavaScript ("Maximum call stack size exceeded"). Dividiendo a la mitad, la profundidad es solo ⌈log₂ n⌉ + 1 (15 para 10.000). El total de llamadas sigue siendo 2n − 1, o sea O(n), según la recurrencia T(n) = 2T(n/2) + O(1).
+
+**8. ¿Qué representa el R² y qué tan confiable es la predicción?**
+R² mide qué parte de la variación de los pedidos explica la recta: con 0,915, el 91,5 % se debe a la tendencia y el resto a la variación diaria. La predicción supone que la tendencia sigue igual, así que es más confiable a 2 días que a 7, y no sirve para eventos especiales como una epidemia o un festivo.
+
+**9. ¿Qué pasa si el servidor se reinicia a mitad de la demo?**
+La cola se reconstruye con los pedidos `pendiente` de MongoDB y los km se recalculan sumando las `Entrega` guardadas (`inicializar()` en `despacho.js`). Lo único que se pierde es la pila de "deshacer", que vive en memoria. Es una limitación aceptada: para conservarla habría que guardar cada acción en MongoDB.
+
+**10. ¿Por qué la gasolina se calcula con ida y vuelta, y de dónde salen los valores?**
+Porque la moto sale de la sede y debe regresar: distancia total = 2 × distancia de ida. Litros = km ÷ rendimiento (35 km/L por defecto, un valor típico de moto de reparto) y costo = litros × precio del litro ($4.300 de ejemplo). Ambos valores están en el documento `Config` y se cambian con `PUT /api/config` sin tocar el código (`combustible.js`, `config.routes.js`).
