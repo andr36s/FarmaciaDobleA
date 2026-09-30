@@ -11,6 +11,7 @@ import grafoRoutes from "./routes/grafo.routes.js";
 import analisisRoutes from "./routes/analisis.routes.js";
 import configRoutes from "./routes/config.routes.js";
 import catalogoRoutes from "./routes/catalogo.routes.js";
+import transaccionesRoutes from "./routes/transacciones.routes.js";
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use("/api/grafo", grafoRoutes);
 app.use("/api/analisis", analisisRoutes);
 app.use("/api/config", configRoutes);
 app.use("/api", catalogoRoutes); // /api/clientes y /api/productos
+app.use("/api", transaccionesRoutes); // /api/transacciones y /api/anomalias
 
 // Cualquier ruta que no exista.
 app.use((req, res) => {
