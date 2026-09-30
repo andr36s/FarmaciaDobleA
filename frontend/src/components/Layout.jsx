@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { obtenerSalud } from "../api/cliente.js";
+import { actividadDeRuta } from "../utils/actividades.js";
 
 const ENLACES = [
   { ruta: "/", texto: "Inicio", icono: "🏠" },
@@ -47,7 +48,9 @@ export default function Layout() {
         </div>
 
         <nav className="menu">
-          {ENLACES.map((e) => (
+          {ENLACES.map((e) => {
+            const actividad = actividadDeRuta(e.ruta); // null en Inicio: no lleva chip
+            return (
             <NavLink
               key={e.ruta}
               to={e.ruta}
@@ -58,8 +61,10 @@ export default function Layout() {
             >
               <span className="menu-icono" aria-hidden="true">{e.icono}</span>
               {e.texto}
+              {actividad && <span className={`chip-act act-${actividad}`}>Act {actividad}</span>}
             </NavLink>
-          ))}
+            );
+          })}
         </nav>
 
         <div className={`estado-api ${conectado === null ? "" : conectado ? "ok" : "error"}`}>

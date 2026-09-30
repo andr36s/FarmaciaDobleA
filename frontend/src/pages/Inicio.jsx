@@ -1,85 +1,53 @@
-// ── Inicio: resumen general del sistema ──────────────────────────
+// ── Inicio: mapa del proyecto por actividad académica ────────────
 
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import Tarjeta from "../components/Tarjeta.jsx";
-import { obtenerEstadoDespacho, obtenerConfig } from "../api/cliente.js";
-import { pesos, km, litros } from "../utils/formato.js";
+import { ACTIVIDADES } from "../utils/actividades.js";
 
-const PASOS = [
-  { icono: "📥", titulo: "Cola (FIFO)", texto: "Los pedidos se atienden en orden de llegada." },
-  { icono: "🗺️", titulo: "Dijkstra", texto: "Ruta más corta desde la sede hasta la comuna del cliente." },
-  { icono: "⛽", titulo: "Gasolina", texto: "Litros y costo del viaje de ida y vuelta en moto." },
-  { icono: "↶", titulo: "Pila (LIFO)", texto: "Cada acción se apila y se puede deshacer." },
-];
+const TECNOLOGIAS = ["JavaScript", "Node.js", "Express", "MongoDB", "React", "Vite", "Recharts"];
 
 export default function Inicio() {
-  const [estado, setEstado] = useState(null);
-  const [config, setConfig] = useState(null);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    Promise.all([obtenerEstadoDespacho(), obtenerConfig()])
-      .then(([e, c]) => {
-        setEstado(e);
-        setConfig(c);
-      })
-      .catch((e) => setError(e.message));
-  }, []);
-
   return (
     <section>
       <header className="encabezado">
         <div>
-          <h1>Hola 👋</h1>
-          <p className="texto-suave">Resumen de los domicilios de FarmaciaDobleA en Medellín.</p>
+          <h1>FarmaciaDobleA — Mapa del Proyecto</h1>
+          <p className="texto-suave">Programación Avanzada · Institución Universitaria Pascual Bravo</p>
         </div>
-        <Link to="/despacho" className="boton boton-primario">Ir al despacho →</Link>
       </header>
 
-      {error && <div className="aviso aviso-error">{error}</div>}
-      {!estado && !error && <p className="cargando">Cargando resumen…</p>}
-
-      {estado && (
-        <div className="grid-tarjetas grid-5">
-          <Tarjeta titulo="Pendientes en cola" valor={estado.tamanoCola} detalle={estado.frente ? `siguiente: #${estado.frente.codigo}` : "cola vacía"} icono="📦" />
-          <Tarjeta titulo="Entregas" valor={estado.entregas} detalle="despachadas con ruta" icono="✅" color="verde-oscuro" />
-          <Tarjeta titulo="Km acumulados" valor={km(estado.kmAcumulados)} detalle="ida y vuelta" icono="🛣️" color="azul" />
-          <Tarjeta titulo="Gasolina" valor={litros(estado.litrosTotales)} detalle={config ? `a ${config.rendimientoKmL} km/L` : ""} icono="⛽" color="ambar" />
-          <Tarjeta titulo="Costo gasolina" valor={pesos(estado.costoTotal)} detalle={config ? `${pesos(config.precioLitroCOP)} / litro` : ""} icono="💰" color="verde-oscuro" />
-        </div>
-      )}
-
-      <div className="panel">
-        <h2>¿Cómo funciona un despacho?</h2>
-        <ol className="pasos">
-          {PASOS.map((p, i) => (
-            <li key={p.titulo}>
-              <span className="paso-numero">{i + 1}</span>
-              <span className="paso-icono" aria-hidden="true">{p.icono}</span>
-              <strong>{p.titulo}</strong>
-              <span className="texto-suave">{p.texto}</span>
-            </li>
-          ))}
-        </ol>
+      <div className="mapa-proyecto">
+        {Object.values(ACTIVIDADES).map((a) => (
+          <article key={a.numero} className={`actividad-tarjeta act-${a.numero}`}>
+            <div className="actividad-cabecera">
+              <span className="actividad-icono" aria-hidden="true">{a.icono}</span>
+              <div>
+                <span className="actividad-numero">Actividad {a.numero}</span>
+                <h2>{a.nombre}</h2>
+              </div>
+            </div>
+            <p>{a.descripcion}</p>
+            <nav className="actividad-paginas" aria-label={`Páginas de la actividad ${a.numero}`}>
+              {a.paginas.map((p) => (
+                <Link key={p.ruta} to={p.ruta} className="chip-pagina">
+                  {p.texto} →
+                </Link>
+              ))}
+            </nav>
+          </article>
+        ))}
       </div>
 
-      <div className="accesos">
-        <Link to="/despacho" className="acceso">
-          <span aria-hidden="true">🛵</span>
-          <strong>Despacho</strong>
-          <span className="texto-suave">Atender, cancelar y deshacer pedidos en vivo.</span>
-        </Link>
-        <Link to="/pedidos" className="acceso">
-          <span aria-hidden="true">📋</span>
-          <strong>Pedidos</strong>
-          <span className="texto-suave">Búsqueda lineal vs. binaria y registro de pedidos.</span>
-        </Link>
-        <Link to="/mapa" className="acceso">
-          <span aria-hidden="true">🗺️</span>
-          <strong>Mapa</strong>
-          <span className="texto-suave">Las 16 comunas y la ruta más corta desde la sede.</span>
-        </Link>
+      <div className="panel">
+        <h2>Tecnologías</h2>
+        <ul className="chips-tecnologia">
+          {TECNOLOGIAS.map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+        </ul>
+        <p className="nota-proyecto texto-suave">
+          Todas las estructuras de datos (cola, pila, grafo, Dijkstra, ventana deslizante) están implementadas a mano,
+          sin librerías externas.
+        </p>
       </div>
     </section>
   );

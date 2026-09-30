@@ -23,6 +23,7 @@ import { obtenerEstadisticasTxn, obtenerAnomalias, cambiarEstadoAnomalia } from 
 import { pesos, entero, fechaCorta } from "../utils/formato.js";
 import { SERIES, REJILLA, ejeProps, tooltipProps, leyendaProps } from "../utils/graficas.js";
 import { ESTADOS_ANOMALIA, TIPOS_ANOMALIA, explicarAnomalia } from "../utils/fraude.js";
+import BannerActividad from "../components/BannerActividad.jsx";
 
 // Colores de la paleta validada de graficas.js.
 const COLOR_ANOMALIAS = SERIES.lineal; // ámbar = alerta
@@ -58,6 +59,15 @@ function rangoDe(periodo) {
 
 /** "2026-09-30" → "30 sept" (al mediodía para evitar saltos de zona horaria). */
 const diaCorto = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("es-CO", { day: "numeric", month: "short" });
+
+// Requisitos de la Actividad 3 que se cumplen en esta página.
+const REQUISITOS = [
+  "Dashboard con estadísticas agregadas",
+  "Filtro por periodo (hoy, semana, mes)",
+  "Visualización de anomalías por hora",
+  "Usuarios afectados y anomalías por usuario",
+  "Límites por franja horaria (mañana 10, tarde 6, noche 3)",
+];
 
 export default function Seguridad() {
   const [periodo, setPeriodo] = useState("semana");
@@ -104,6 +114,8 @@ export default function Seguridad() {
           ))}
         </div>
       </header>
+
+      <BannerActividad actividad={3} requisitos={REQUISITOS} />
 
       {error && <div className="aviso aviso-error">{error}</div>}
       {!datos && !error && <p className="cargando">Cargando estadísticas…</p>}

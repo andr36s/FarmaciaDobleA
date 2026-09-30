@@ -16,6 +16,7 @@ import {
 import Tarjeta from "../components/Tarjeta.jsx";
 import { obtenerRegresion } from "../api/cliente.js";
 import { SERIES, TINTA, TEXTO_SUAVE, REJILLA, ejeProps, tooltipProps, leyendaProps } from "../utils/graficas.js";
+import BannerActividad from "../components/BannerActividad.jsx";
 
 const X_HOY = 29;
 const decimal = (v, d = 2) => Number(v).toLocaleString("es-CO", { maximumFractionDigits: d });
@@ -23,6 +24,13 @@ const decimal = (v, d = 2) => Number(v).toLocaleString("es-CO", { maximumFractio
 /** "2026-10-01" → "mié 1 oct" (se fija la hora al mediodía para evitar saltos de zona horaria). */
 const fechaLarga = (iso) =>
   new Date(`${iso}T12:00:00`).toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" });
+
+// Requisitos de la Actividad 1 que se cumplen en esta página.
+const REQUISITOS = [
+  "Regresión lineal por mínimos cuadrados",
+  "Coeficiente R²",
+  "Predicción a 2, 5 y 7 días",
+];
 
 export default function Prediccion() {
   const [diasTexto, setDiasTexto] = useState("2, 5, 7");
@@ -256,11 +264,14 @@ export default function Prediccion() {
 
 function Encabezado() {
   return (
-    <header className="encabezado">
-      <div>
-        <h1>Predicción de pedidos</h1>
-        <p className="texto-suave">Regresión lineal sobre los pedidos de los últimos 30 días.</p>
-      </div>
-    </header>
+    <>
+      <header className="encabezado">
+        <div>
+          <h1>Predicción de pedidos</h1>
+          <p className="texto-suave">Regresión lineal sobre los pedidos de los últimos 30 días.</p>
+        </div>
+      </header>
+      <BannerActividad actividad={1} requisitos={REQUISITOS} />
+    </>
   );
 }
