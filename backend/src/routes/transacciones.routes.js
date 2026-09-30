@@ -33,6 +33,13 @@ router.post("/transacciones", async (req, res) => {
   res.status(201).json(await transacciones.procesarTransaccion(req.body));
 });
 
+// POST /api/transacciones/firmar  body: { user, value, paymentMethod }
+// Simula el terminal de pago: devuelve la transacción completa (idTxn, date,
+// ip) y firmada, lista para enviarla a POST /api/transacciones.
+router.post("/transacciones/firmar", async (req, res) => {
+  res.json(await transacciones.firmarTransaccion(req.body, req.ip));
+});
+
 // GET /api/transacciones?user=&estado=&desde=&hasta=&limite=  → las más recientes primero
 router.get("/transacciones", async (req, res) => {
   const { user, estado, desde, hasta } = req.query;
@@ -56,9 +63,10 @@ router.get("/transacciones/estadisticas", async (req, res) => {
   res.json(await transacciones.estadisticas({ desde, hasta }));
 });
 
-// GET /api/anomalias?tipo=&nivel=&user=&estado=&limite=  → las más recientes primero
+// GET /api/anomalias?tipo=&nivel=&user=&estado=&desde=&hasta=&limite=  → las más recientes primero
+// desde/hasta filtran por la fecha de la transacción que originó la anomalía.
 router.get("/anomalias", async (req, res) => {
-  const { tipo, nivel, user, estado } = req.query;
+  const { tipo, nivel, user, estado, desde, hasta } = req.query;
   validarOpcion(tipo, TIPOS_ANOMALIA, "Tipo");
   validarOpcion(nivel, NIVELES_ANOMALIA, "Nivel");
   validarOpcion(estado, ESTADOS_ANOMALIA, "Estado");
@@ -69,6 +77,10 @@ router.get("/anomalias", async (req, res) => {
   if (nivel) filtro.nivel = nivel;
   if (user) filtro.usuario = user;
   if (estado) filtro.estado = estado;
+  const rango = transacciones.filtroFechas(desde, hasta);
+  if (rango.date) {
+    filtro.transaccion_id = { $in: await Transaccion.find(rango).distinct("_id") };
+  }
 
   const [total, lista] = await Promise.all([
     Anomalia.countDocuments(filtro),

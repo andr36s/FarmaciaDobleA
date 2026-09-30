@@ -20,6 +20,19 @@ test("ráfaga de 3 transacciones dentro de 3 s: quedan las 3", () => {
   assert.equal(v.contarEnVentana("ana@correo.com"), 3); // 3000 ms justos siguen dentro
 });
 
+test("flujo agregar → limpiar → contar, transacción por transacción", () => {
+  const v = new VentanaDeslizante(3);
+  const paso = (ms) => {
+    v.agregar("ana@correo.com", T0 + ms);
+    v.limpiarFueraDeVentana("ana@correo.com");
+    return v.contarEnVentana("ana@correo.com");
+  };
+  // t:      0 s   1 s   2 s   5 s        6 s        10 s
+  // ventana [0,0] [0,1] [0,2] [2,5]→sale 0,1 [3,6]→sale 2  [7,10]→salen 5,6
+  assert.deepEqual([paso(0), paso(1000), paso(2000), paso(5000), paso(6000), paso(10000)], [1, 2, 3, 2, 2, 1]);
+  assert.deepEqual(v.obtenerTransacciones("ana@correo.com"), [T0 + 10000]);
+});
+
 test("la ventana se desliza y descarta lo viejo", () => {
   const v = new VentanaDeslizante(3);
   v.agregar("ana@correo.com", T0);

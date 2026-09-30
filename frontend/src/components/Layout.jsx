@@ -10,6 +10,8 @@ const ENLACES = [
   { ruta: "/analisis", texto: "Análisis", icono: "📊" },
   { ruta: "/fidelizacion", texto: "Fidelización", icono: "🎁" },
   { ruta: "/prediccion", texto: "Predicción", icono: "📈" },
+  { ruta: "/transacciones", texto: "Transacciones", icono: "💳" },
+  { ruta: "/seguridad", texto: "Seguridad", icono: "🛡️" },
 ];
 
 const INTERVALO_SALUD_MS = 15000;

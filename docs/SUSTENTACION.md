@@ -1,6 +1,6 @@
 # Guía de sustentación — FarmaciaDobleA
 
-Este documento explica **cómo funciona el proyecto por dentro**, en lenguaje sencillo y señalando el archivo donde está cada cosa. Al final hay un guion corto para la demo y 10 preguntas probables del profesor con su respuesta.
+Este documento explica **cómo funciona el proyecto por dentro**, en lenguaje sencillo y señalando el archivo donde está cada cosa. Al final hay un guion corto para la demo, 10 preguntas probables del profesor con su respuesta y una sección sobre el módulo de detección de fraude con 5 preguntas sobre la ventana deslizante.
 
 > Regla del proyecto: la cola, la pila, el grafo, Dijkstra, las búsquedas, la recursión, la progresión y la regresión están **programados a mano**, sin librerías.
 
@@ -330,7 +330,8 @@ Saca el **tope** de la pila (LIFO) y lo revierte:
 5. **Pedidos:** buscar el código 2000 y comparar lineal (1.000 comparaciones) contra binaria (unas 10).
 6. **Análisis:** ejecutar el benchmark, cambiar a escala logarítmica y leer la explicación con la sumatoria.
 7. **Fidelización y Predicción:** semanas 21, 36 y 60; recta de regresión y predicción a 7 días.
-8. Terminal: `npm test` → 44 pruebas pasan.
+8. **Seguridad (fraude):** en *Transacciones* pulsar *Simular ráfaga ×3* (la tercera sale como POSIBLE_FRAUDE) y enviar una con *Simular alteración* (HASH_INVALIDO); luego ver el tablero de *Seguridad*.
+9. Terminal: `npm test` → 72 pruebas pasan.
 
 ---
 
@@ -365,3 +366,44 @@ La cola se reconstruye con los pedidos `pendiente` de MongoDB y los km se recalc
 
 **10. ¿Por qué la gasolina se calcula con ida y vuelta, y de dónde salen los valores?**
 Porque la moto sale de la sede y debe regresar: distancia total = 2 × distancia de ida. Litros = km ÷ rendimiento (35 km/L por defecto, un valor típico de moto de reparto) y costo = litros × precio del litro ($4.300 de ejemplo). Ambos valores están en el documento `Config` y se cambian con `PUT /api/config` sin tocar el código (`combustible.js`, `config.routes.js`).
+
+---
+
+## 10. Módulo de detección de fraude: la ventana deslizante
+
+Cada pago que llega a `POST /api/transacciones` pasa por `aplicarReglas` (`backend/src/servicios/transacciones.js`): primero se verifica la firma HMAC (`utils/hashTransaccion.js`), luego la **ventana deslizante** del usuario y por último el límite de su franja horaria.
+
+La ventana (`backend/src/estructuras/VentanaDeslizante.js`) es un `Map` de email → lista ordenada de timestamps. Con cada pago se hacen tres pasos:
+
+| Paso | Método | Qué hace | Costo |
+|---|---|---|---|
+| 1 | `agregar(user, t)` | Mete el timestamp en su lugar (casi siempre al final) | O(1) normalmente |
+| 2 | `limpiarFueraDeVentana(user)` | Borra del inicio los que están a más de 3 s del más reciente | O(k) |
+| 3 | `contarEnVentana(user)` | Tamaño de la lista; si es ≥ 3 → `POSIBLE_FRAUDE` | O(1) |
+
+Ejemplo con los pagos de Ana a los 0, 1, 2, 5 y 6 segundos (prueba "flujo agregar → limpiar → contar"):
+
+| Pago | Lista después de limpiar | Cuenta | Resultado |
+|---|---|---|---|
+| 0 s | [0] | 1 | normal |
+| 1 s | [0, 1] | 2 | normal |
+| 2 s | [0, 1, 2] | 3 | **POSIBLE_FRAUDE** |
+| 5 s | [2, 5] | 2 | normal (salieron 0 y 1) |
+| 6 s | [5, 6] | 2 | normal (salió 2) |
+
+### Preguntas probables sobre la ventana deslizante
+
+**1. ¿Por qué una ventana deslizante y no contar por bloques fijos de 3 segundos?**
+Con bloques fijos (0–3 s, 3–6 s, …) una ráfaga que cae en el borde se parte en dos y no se detecta: pagos a los 2, 3 y 4 s quedan 1 en el primer bloque y 2 en el segundo, aunque los tres ocurrieron en solo 2 segundos. La ventana deslizante siempre mira **los 3 segundos anteriores al pago actual**, sin importar dónde caigan los bordes del reloj, así que esa ráfaga sí se marca.
+
+**2. ¿Cuál es la complejidad y por qué es eficiente?**
+Buscar al usuario en el `Map` es O(1) en promedio. Agregar es O(1) cuando los pagos llegan en orden (el nuevo va al final) y limpiar es O(k), donde k es la cantidad de pagos del usuario **dentro de la ventana**: como la ventana dura 3 segundos, k es muy pequeño y en la práctica cada pago cuesta tiempo constante. La memoria es O(U + k) por usuario activo, porque lo viejo se borra. La alternativa, consultar en MongoDB los pagos de los últimos 3 segundos, necesitaría un viaje a la base de datos por cada pago.
+
+**3. ¿Por qué un `Map` con una lista por usuario? ¿No sirve un solo arreglo?**
+Con un solo arreglo habría que recorrer los pagos de todos los usuarios para contar los de uno, lo que cuesta O(n). Con el `Map`, cada usuario tiene su propia lista y solo se mira la suya. Por eso 3 pagos de usuarios **distintos** en el mismo segundo no generan anomalía, y hay una prueba que lo verifica. Cada lista se usa como una **cola**: los pagos nuevos entran por el final y los viejos salen por el inicio, en orden FIFO. Se usa un arreglo ordenado en vez de nuestra `Cola.js` porque, si llega un pago atrasado, hay que insertarlo en medio para mantener el orden.
+
+**4. ¿Qué pasa si el servidor se reinicia o si hubiera varios servidores?**
+La ventana vive en memoria, como la pila del despacho: al reiniciar empieza vacía. El impacto es mínimo, porque solo guarda los últimos 3 segundos; en el peor caso se escapa una ráfaga que estaba justo en curso. El límite horario no se ve afectado porque se cuenta en MongoDB. Con varios servidores, cada uno tendría su propia ventana y una ráfaga repartida entre ellos no se vería. La solución sería un almacén compartido (por ejemplo Redis) o enviar siempre al mismo usuario al mismo servidor. Dentro de un servidor, las transacciones se procesan en serie (`enSerie`) para que dos pagos simultáneos no cuenten la ventana al mismo tiempo.
+
+**5. ¿Qué hora se usa para la ventana y por qué la tercera transacción es la marcada?**
+Se usa la **fecha de la transacción** (`date`), no la hora a la que llega a la API. Así el resultado no depende de la latencia de la red y el seed puede reprocesar pagos pasados con el mismo resultado. La fecha va dentro de la firma HMAC: si alguien la cambia para esquivar la ventana, el hash deja de coincidir y la transacción se rechaza como `HASH_INVALIDO`. La regla dice "3 o más en la ventana", así que el primer y el segundo pago todavía son legítimos y la anomalía nace con el **tercero**, el que completa la ráfaga. Un cuarto pago dentro de la ventana también se marca, con `cantidad_transacciones = 4`. El límite es inclusivo: un pago que está exactamente a 3 s (3000 ms) del más reciente todavía cuenta.

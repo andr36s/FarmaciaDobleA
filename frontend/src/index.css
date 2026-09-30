@@ -646,9 +646,70 @@ a { color: inherit; }
 .detalles summary { cursor: pointer; font-weight: 600; }
 .detalles[open] summary { margin-bottom: 0.8rem; }
 
+/* ── Transacciones y Seguridad ── */
+.tarjeta-rojo { --acento: var(--rojo); }
+.boton-pequeno { padding: 0.35rem 0.7rem; font-size: 0.82rem; }
+.filtros-linea { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.filtros-linea .campo-pequeno[type="search"] { width: 13rem; }
+.casilla { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.85rem; color: var(--texto-suave); cursor: pointer; }
+.casilla input { margin-top: 0.2rem; accent-color: var(--verde-600); }
+.enlace-tabla { padding: 0; border: 0; background: none; color: var(--verde-700); font: inherit; cursor: pointer; }
+.enlace-tabla:hover { text-decoration: underline; }
+.fila-atenuada td { color: var(--texto-suave); }
+.acciones-fila { display: flex; justify-content: flex-end; gap: 0.4rem; }
+.punto-color { display: inline-block; width: 10px; height: 10px; margin-right: 0.3rem; border-radius: 50%; vertical-align: 0; }
+
+/* Estados de transacción y de anomalía */
+.insignia-procesada, .insignia-revisada { background: var(--verde-100); color: var(--verde-700); }
+.insignia-sospechosa, .insignia-abierta { background: var(--ambar-50); color: #8a5a00; }
+.insignia-rechazada { background: var(--rojo-50); color: var(--rojo); }
+.insignia-descartada { background: var(--fondo); color: var(--texto-suave); }
+
+/* Nivel de la anomalía: la intensidad del color crece con la gravedad */
+.nivel-bajo { background: var(--azul-50); color: #1d4f86; }
+.nivel-medio { background: var(--ambar-50); color: #8a5a00; }
+.nivel-alto { background: #fde3c8; color: #8a3d00; }
+.nivel-critico { background: var(--rojo); color: #fff; }
+
+/* Veredicto de la última transacción enviada */
+.resultado-txn {
+  --acento: var(--verde-600);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--borde);
+  border-left: 5px solid var(--acento);
+  border-radius: 12px;
+  background: var(--verde-50);
+  animation: aparecer 0.3s ease;
+}
+.resultado-sospechosa { --acento: var(--ambar); background: var(--ambar-50); }
+.resultado-rechazada { --acento: var(--rojo); background: var(--rojo-50); animation: aparecer 0.3s ease, sacudir 0.45s ease 0.3s; }
+.resultado-titulo { display: flex; align-items: center; gap: 0.7rem; }
+.resultado-titulo div { display: flex; flex-direction: column; }
+.resultado-titulo strong { font-size: 1.05rem; color: var(--acento); }
+.resultado-icono { font-size: 1.8rem; line-height: 1; }
+.lista-anomalias, .rafaga { display: flex; flex-direction: column; gap: 0.4rem; margin: 0; padding: 0; list-style: none; font-size: 0.86rem; }
+.lista-anomalias li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; padding: 0.5rem 0.6rem; border-radius: 8px; background: var(--blanco); }
+.lista-anomalias .texto-suave { flex-basis: 100%; }
+.rafaga li { display: flex; align-items: center; gap: 0.5rem; }
+.datos-generados { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0; font-size: 0.8rem; }
+.datos-generados dt { display: inline; color: var(--texto-suave); font-weight: 600; margin-right: 0.3rem; }
+.datos-generados dd { display: inline; margin: 0; font-family: Consolas, "Courier New", monospace; }
+@keyframes sacudir {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+
+.metodos-contenido { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 1.4fr); gap: 1.5rem; align-items: center; }
+.grafica-torta { height: 260px; }
+.linea-secundaria { display: block; color: var(--texto-suave); font-size: 0.75rem; }
+.enlace-tabla { display: block; max-width: 15rem; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+
 /* ── Responsive ── */
 @media (max-width: 1100px) {
-  .despacho-inferior, .mapa-grid, .pedidos-grid, .graficas-dos { grid-template-columns: 1fr; }
+  .despacho-inferior, .mapa-grid, .pedidos-grid, .graficas-dos, .metodos-contenido { grid-template-columns: 1fr; }
 }
 @media (max-width: 860px) {
   .layout { grid-template-columns: 1fr; }

@@ -54,3 +54,26 @@ export const obtenerConfig = () => api.get("/config");
 // Catálogo (para el formulario de pedidos)
 export const obtenerClientes = () => api.get("/clientes");
 export const obtenerProductos = () => api.get("/productos");
+
+// Transacciones y detección de fraude
+export const firmarTransaccion = (datos) => api.post("/transacciones/firmar", datos);
+export const enviarTransaccion = (transaccion) => api.post("/transacciones", transaccion);
+export const obtenerTransacciones = ({ user, estado, desde, hasta, limite } = {}) =>
+  api.get("/transacciones", {
+    params: { user: user || undefined, estado: estado || undefined, desde, hasta, limite },
+  });
+export const obtenerEstadisticasTxn = ({ desde, hasta } = {}) =>
+  api.get("/transacciones/estadisticas", { params: { desde, hasta } });
+export const obtenerAnomalias = ({ tipo, nivel, user, estado, desde, hasta, limite } = {}) =>
+  api.get("/anomalias", {
+    params: {
+      tipo: tipo || undefined,
+      nivel: nivel || undefined,
+      user: user || undefined,
+      estado: estado || undefined,
+      desde,
+      hasta,
+      limite,
+    },
+  });
+export const cambiarEstadoAnomalia = (id, estado) => api.patch(`/anomalias/${id}`, { estado });

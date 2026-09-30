@@ -6,6 +6,7 @@ Proyecto de **Programación Avanzada**. Sistema de domicilios de una farmacia en
 - Al atender un pedido se calcula con **Dijkstra** la ruta más corta desde la sede hasta la comuna del cliente, se estima la **gasolina** de la moto (ida y vuelta) y se acumulan los kilómetros.
 - Cada acción se guarda en una **pila** (LIFO) para poder **deshacer** la más reciente.
 - Incluye un módulo de **análisis de complejidad** (búsqueda lineal/binaria, total iterativo y recursivo, conteo de operaciones y Big O), **progresión aritmética** (fidelización) y **regresión lineal** (predicción de pedidos).
+- Un módulo de **detección de fraude** revisa cada pago con una firma **HMAC-SHA256**, una **ventana deslizante** por usuario y límites por franja horaria (ver [más abajo](#módulo-de-transacciones-y-detección-de-fraude)).
 
 Todas las estructuras y algoritmos están hechos **a mano**, sin librerías. La explicación detallada para la sustentación está en [`docs/SUSTENTACION.md`](docs/SUSTENTACION.md).
 
@@ -25,14 +26,14 @@ FarmaciaDobleA/
 ├── backend/
 │   ├── src/
 │   │   ├── config/        db.js (conexión), parametros.js (variables y valores por defecto)
-│   │   ├── models/        Producto, Cliente, Pedido, Entrega, Nodo, Arista, Config
-│   │   ├── seed/          fijos.js (comunas, vías, productos) y seed.js (datos de prueba)
-│   │   ├── estructuras/   Cola, Pila, Grafo, dijkstra
+│   │   ├── models/        Producto, Cliente, Pedido, Entrega, Nodo, Arista, Config, Transaccion, Anomalia
+│   │   ├── seed/          fijos.js, seed.js (farmacia) y seedTransacciones.js (pagos)
+│   │   ├── estructuras/   Cola, Pila, Grafo, dijkstra, VentanaDeslizante
 │   │   ├── algoritmos/    busqueda, totales, recursivo, generador, benchmark
 │   │   ├── analisis/      progresion, regresion
-│   │   ├── servicios/     combustible, despacho (integración cola + pila + Dijkstra)
+│   │   ├── servicios/     combustible, despacho (cola + pila + Dijkstra), transacciones (fraude)
 │   │   ├── routes/        rutas de la API
-│   │   ├── utils/         errorHttp, fechas
+│   │   ├── utils/         errorHttp, fechas, hashTransaccion (HMAC-SHA256)
 │   │   ├── app.js         Express: middlewares, rutas y manejo de errores
 │   │   └── server.js      punto de entrada
 │   └── test/              pruebas unitarias (*.test.js)
@@ -40,8 +41,9 @@ FarmaciaDobleA/
 │   └── src/
 │       ├── api/cliente.js axios apuntando a http://localhost:3000/api
 │       ├── components/    Layout (sidebar), Tarjeta, GrafoSVG
-│       ├── pages/         Inicio, Despacho, Pedidos, Mapa, Analisis, Fidelizacion, Prediccion
-│       └── utils/         formato (números y fechas), graficas (colores de recharts)
+│       ├── pages/         Inicio, Despacho, Pedidos, Mapa, Analisis, Fidelizacion, Prediccion,
+│       │                  Transacciones, Seguridad
+│       └── utils/         formato (números y fechas), graficas (colores de recharts), fraude (textos)
 └── docs/SUSTENTACION.md
 ```
 
@@ -130,7 +132,7 @@ Desde `backend/`:
 npm test
 ```
 
-Ejecuta 44 pruebas con el runner nativo de Node (no necesitan MongoDB):
+Ejecuta 72 pruebas con el runner nativo de Node. Solo 6 (la integración de `transacciones.test.js`) usan MongoDB; si no está disponible, esas se omiten y el resto corre igual:
 
 | Archivo | Qué verifica |
 |---|---|
@@ -143,6 +145,9 @@ Ejecuta 44 pruebas con el runner nativo de Node (no necesitan MongoDB):
 | `totales.test.js` | Total iterativo y recursivo (2n − 1 llamadas, sin desbordar la pila con 200.000), benchmark contra valores teóricos |
 | `progresion.test.js` | Semanas 21, 36 y 60; fórmulas cerradas contra recorrido semana a semana |
 | `regresion.test.js` | Recta perfecta, ejemplo calculado a mano, validaciones |
+| `VentanaDeslizante.test.js` | agregar → limpiar → contar, deslizamiento, una ventana por usuario, inserción en orden |
+| `hashTransaccion.test.js` | JSON canónico, HMAC-SHA256, hash correcto contra datos alterados |
+| `transacciones.test.js` | Las tres reglas de fraude, franjas horarias e integración con MongoDB (ver [Pruebas del módulo](#pruebas-del-módulo)) |
 
 Otros comandos:
 
@@ -174,6 +179,81 @@ Otros comandos:
 | GET | `/clientes`, `/productos` | Catálogos para el formulario de pedidos |
 
 Los errores responden con su código HTTP y un mensaje en español, por ejemplo `400 { "error": "La cola está vacía" }`.
+
+## Módulo de Transacciones y Detección de Fraude
+
+### Qué hace
+Recibe pagos (`POST /api/transacciones`), los revisa con **tres reglas** y guarda la transacción con las anomalías que haya generado:
+
+| Regla | Condición | Anomalía | Nivel |
+|---|---|---|---|
+| Integridad | El hash HMAC-SHA256 no coincide con los datos (fueron alterados o no traen firma) | `HASH_INVALIDO` | crítico |
+| Ráfaga | 3 o más transacciones del **mismo usuario** en 3 segundos (ventana deslizante) | `POSIBLE_FRAUDE` | alto |
+| Límite horario | El usuario supera el máximo de su franja: mañana (05:00–12:00) 10 · tarde (12:01–20:00) 6 · noche (20:01–04:59) 3 | `LIMITE_HORARIO` | medio |
+
+La transacción queda **procesada** (sin anomalías), **sospechosa** (ráfaga o límite horario) o **rechazada** (hash inválido). Cada anomalía nace **abierta** y se puede marcar como **revisada** o **descartada**. La noche cruza la medianoche: las 02:00 del martes cuentan con la noche que empezó el lunes a las 20:01.
+
+En el frontend, **Transacciones** permite enviar pagos, simular una ráfaga o alterar el valor después de firmar, y muestra el veredicto. **Seguridad** es el tablero de anomalías (hoy, 7 días o 30 días) con gráficas por hora, por día y por método de pago.
+
+### Cómo funciona la ventana deslizante
+`backend/src/estructuras/VentanaDeslizante.js`, hecha a mano: un `Map` donde la llave es el email y el valor es la lista **ordenada** de timestamps de ese usuario.
+
+```
+ventanas: Map { "ana@correo.com" → [t1, t2, t3],  "luis@correo.com" → [t7] }
+
+        ventana de 3 s (termina en la transacción más reciente)
+     |◄─────────────────►|
+  t1   t2      t3   t4   t5          → t1 quedó fuera y se elimina
+  ──────────────────────────► tiempo
+```
+
+Por cada transacción, `aplicarReglas` (`servicios/transacciones.js`) hace:
+1. `agregar(user, date)`: inserta el timestamp en orden (normalmente al final, O(1)).
+2. `limpiarFueraDeVentana(user)`: borra del inicio los que están a más de 3 s del más reciente (O(k), con k = transacciones dentro de la ventana).
+3. `contarEnVentana(user)`: tamaño de la lista (O(1)). Si es 3 o más → `POSIBLE_FRAUDE`.
+
+Cada usuario tiene su propia lista, así que 3 pagos de usuarios **distintos** en el mismo segundo no generan nada. Se usa la **fecha de la transacción**, no la hora de llegada, para que el resultado no dependa de la red; la fecha va dentro de la firma, así que no se puede cambiar sin invalidar el hash. La ventana vive en memoria: si el servidor se reinicia empieza vacía, pero solo guardaba unos segundos de historia. El límite horario se cuenta en MongoDB y no se ve afectado.
+
+### Firma de las transacciones
+`utils/hashTransaccion.js` firma `idTxn, user, date, value, paymentMethod` serializados como JSON con las llaves en orden alfabético y sin espacios (fecha en ISO 8601 UTC):
+```
+{"date":"2026-09-30T14:05:00.000Z","idTxn":7,"paymentMethod":"Nequi","user":"ana@correo.com","value":25000}
+```
+La verificación compara en tiempo constante (`crypto.timingSafeEqual`).
+
+### Configuración (opcional, en `backend/.env`)
+| Variable | Por defecto | Uso |
+|---|---|---|
+| `HASH_SECRET` | `appresso_secret_key_2026` | Llave del HMAC |
+| `VENTANA_SEGUNDOS` | `3` | Duración de la ventana deslizante |
+| `LIMITE_VENTANA` | `3` | Transacciones dentro de la ventana que disparan `POSIBLE_FRAUDE` |
+
+### Endpoints
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/transacciones` | Procesa `{ idTxn, user, date, value, ip, paymentMethod, hash }` y devuelve `{ transaccion, anomalia, anomalias, estado }` (409 si el `idTxn` ya existe) |
+| POST | `/transacciones/firmar` | **Simula el terminal de pago**: recibe `{ user, value, paymentMethod }` y devuelve la transacción con `idTxn`, `date`, `ip` y `hash`. Lo usa el frontend para no exponer la llave; en un sistema real no existiría |
+| GET | `/transacciones?user=&estado=&desde=&hasta=&limite=` | Lista con filtros (`desde` y `hasta` en `AAAA-MM-DD`, día completo) |
+| GET | `/transacciones/estadisticas?desde=&hasta=` | Totales, anomalías por tipo, nivel y estado, porcentaje, usuarios afectados, valor sospechoso, distribución por franja, hora y día, usuarios activos y métodos de pago |
+| GET | `/anomalias?tipo=&nivel=&user=&estado=&desde=&hasta=&limite=` | Anomalías con los datos básicos de su transacción |
+| PATCH | `/anomalias/:id` | Cambia el estado: `{ "estado": "abierta" }`, `"revisada"` o `"descartada"` |
+
+### Seed de transacciones
+Desde `backend/`, con MongoDB corriendo:
+```
+npm run seed:txn
+```
+Borra **solo** las transacciones y las anomalías (no toca los pedidos) y genera 500 pagos de los últimos 7 días: 25 usuarios, montos de $5.000 a $200.000 y métodos Tarjeta, Efectivo, Nequi y Daviplata. De ellos, 30 son sospechosos: 10 ráfagas de 3 pagos del mismo usuario separados 1–2 s. Todos llevan su hash correcto y se procesan con las **mismas reglas de la API**, así que las anomalías no se inventan: salen 10 `POSIBLE_FRAUDE` (la tercera de cada ráfaga) más algunos `LIMITE_HORARIO` que aparecen solos con los datos aleatorios. A su vez, `npm run seed` no borra las transacciones.
+
+### Pruebas del módulo
+Desde `backend/`:
+```
+npm test
+node --test test/VentanaDeslizante.test.js test/hashTransaccion.test.js test/transacciones.test.js
+```
+El primer comando corre todo el proyecto; el segundo, solo las pruebas de este módulo.
+- **Sin base de datos:** la ventana (agregar, limpiar y contar), el hash y `aplicarReglas`: hash válido e inválido, 3 pagos del mismo usuario en 3 s → `POSIBLE_FRAUDE`, 3 de usuarios distintos → ninguna anomalía, límites 10/6/3 y la franja de noche que cruza la medianoche.
+- **Con MongoDB:** `procesarTransaccion` completo sobre una base aparte, **`farmaciadoblea_test`**, que se borra al terminar y nunca toca `farmaciadoblea`. Si Mongo no responde, estas 6 pruebas aparecen como *skipped*.
 
 ## Problemas comunes
 

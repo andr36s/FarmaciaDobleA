@@ -23,7 +23,7 @@
 
 import mongoose from "mongoose";
 import VentanaDeslizante from "../estructuras/VentanaDeslizante.js";
-import { verificarHash } from "../utils/hashTransaccion.js";
+import { generarHash, verificarHash } from "../utils/hashTransaccion.js";
 import { errorHttp } from "../utils/errorHttp.js";
 import { fechaLocalISO } from "../utils/fechas.js";
 import { VENTANA_SEGUNDOS, LIMITE_VENTANA } from "../config/parametros.js";
@@ -118,6 +118,51 @@ function validarEntrada(datos) {
 // ── Procesamiento ────────────────────────────────────────────────
 
 /**
+ * Aplica las TRES reglas a una transacción ya validada y devuelve
+ * { detectadas, estado } (anomalías sin guardar). Es una función pura salvo
+ * por la ventana, que recibe la transacción. No toca Mongo: el conteo de la
+ * franja (enFranja, incluida la actual) lo calcula quien la llama. Por eso se
+ * puede probar sin base de datos.
+ */
+export function aplicarReglas(txn, ventanaUsuarios, enFranja, limiteVentana = LIMITE_VENTANA) {
+  const detectadas = [];
+
+  // Regla 1: integridad. Si el hash no corresponde, los datos pudieron alterarse.
+  if (!verificarHash(txn, txn.hash)) {
+    detectadas.push({ tipo: "HASH_INVALIDO", nivel: "critico", cantidad_transacciones: 1, ventana_segundos: 0 });
+  }
+
+  // Regla 2: ráfaga. agregar → limpiar lo viejo → contar lo que queda.
+  ventanaUsuarios.agregar(txn.user, txn.date);
+  ventanaUsuarios.limpiarFueraDeVentana(txn.user);
+  const enVentana = ventanaUsuarios.contarEnVentana(txn.user);
+  if (enVentana >= limiteVentana) {
+    detectadas.push({
+      tipo: "POSIBLE_FRAUDE",
+      nivel: "alto",
+      cantidad_transacciones: enVentana,
+      ventana_segundos: ventanaUsuarios.ventanaMs / 1000,
+    });
+  }
+
+  // Regla 3: límite de transacciones del usuario en la franja horaria.
+  const franja = franjaHoraria(txn.date);
+  if (enFranja > franja.maximo) {
+    detectadas.push({
+      tipo: "LIMITE_HORARIO",
+      nivel: "medio",
+      cantidad_transacciones: enFranja,
+      ventana_segundos: Math.round((franja.fin - franja.inicio + 1) / 1000),
+    });
+  }
+
+  let estado = "procesada";
+  if (detectadas.some((a) => a.tipo === "HASH_INVALIDO")) estado = "rechazada";
+  else if (detectadas.length > 0) estado = "sospechosa";
+  return { detectadas, estado };
+}
+
+/**
  * Valida, aplica las tres reglas y guarda. Devuelve
  * { transaccion, anomalia, anomalias, estado }, donde "anomalia" es la más
  * grave (o null) y "anomalias" todas las detectadas.
@@ -129,46 +174,15 @@ export function procesarTransaccion(datos) {
       throw errorHttp(409, `Ya existe una transacción con idTxn ${txn.idTxn}`);
     }
 
-    const detectadas = []; // anomalías sin guardar todavía
-
-    // Regla 1: integridad. Si el hash no corresponde, los datos pudieron alterarse.
-    if (!verificarHash(txn, txn.hash)) {
-      detectadas.push({ tipo: "HASH_INVALIDO", nivel: "critico", cantidad_transacciones: 1, ventana_segundos: 0 });
-    }
-
-    // Regla 2: ráfaga. agregar → limpiar lo viejo → contar lo que queda.
-    ventana.agregar(txn.user, txn.date);
-    ventana.limpiarFueraDeVentana(txn.user);
-    const enVentana = ventana.contarEnVentana(txn.user);
-    if (enVentana >= LIMITE_VENTANA) {
-      detectadas.push({
-        tipo: "POSIBLE_FRAUDE",
-        nivel: "alto",
-        cantidad_transacciones: enVentana,
-        ventana_segundos: VENTANA_SEGUNDOS,
-      });
-    }
-
-    // Regla 3: límite por franja. Se cuentan las del usuario ya guardadas en
-    // la misma franja y se suma la actual (que aún no está en Mongo).
+    // Transacciones del usuario ya guardadas en la misma franja + la actual.
     const franja = franjaHoraria(txn.date);
     const enFranja =
       (await Transaccion.countDocuments({
         user: txn.user,
         date: { $gte: franja.inicio, $lte: franja.fin },
       })) + 1;
-    if (enFranja > franja.maximo) {
-      detectadas.push({
-        tipo: "LIMITE_HORARIO",
-        nivel: "medio",
-        cantidad_transacciones: enFranja,
-        ventana_segundos: Math.round((franja.fin - franja.inicio + 1) / 1000),
-      });
-    }
 
-    let estado = "procesada";
-    if (detectadas.some((a) => a.tipo === "HASH_INVALIDO")) estado = "rechazada";
-    else if (detectadas.length > 0) estado = "sospechosa";
+    const { detectadas, estado } = aplicarReglas(txn, ventana, enFranja);
 
     // Primero la transacción: las anomalías necesitan su _id.
     const transaccion = await Transaccion.create({ ...txn, estado });
@@ -232,7 +246,9 @@ function contar(contador, llave, cantidad = 1) {
 
 /**
  * Resumen para un tablero: totales, anomalías, porcentaje sospechoso,
- * distribución por franja y por día, usuarios activos y métodos de pago.
+ * distribución por franja, por día y por hora, usuarios activos y métodos
+ * de pago. Las anomalías se ubican en el tiempo según la fecha de SU
+ * transacción (cuándo ocurrió el pago), no según cuándo se detectaron.
  * Se recorre la lista una sola vez: O(T + A) con T transacciones y A anomalías.
  */
 export async function estadisticas({ desde, hasta } = {}) {
@@ -244,8 +260,9 @@ export async function estadisticas({ desde, hasta } = {}) {
   // Solo las anomalías de las transacciones del periodo consultado.
   const ids = transacciones.map((t) => t._id);
   const anomalias = await Anomalia.find(Object.keys(filtro).length ? { transaccion_id: { $in: ids } } : {})
-    .select("tipo nivel estado usuario")
+    .select("transaccion_id tipo nivel estado usuario")
     .lean();
+  const transaccionPorId = new Map(transacciones.map((t) => [String(t._id), t]));
 
   const porEstado = { procesada: 0, sospechosa: 0, rechazada: 0 };
   const porFranja = {
@@ -253,46 +270,62 @@ export async function estadisticas({ desde, hasta } = {}) {
     tarde: { transacciones: 0, valor: 0 },
     noche: { transacciones: 0, valor: 0 },
   };
-  const dias = new Map(); // "AAAA-MM-DD" → { transacciones, sospechosas, valor }
+  const horas = Array.from({ length: 24 }, (_, hora) => ({ hora, transacciones: 0, anomalias: 0 }));
+  const dias = new Map(); // "AAAA-MM-DD" → { transacciones, sospechosas, anomalias, valor }
   const usuarios = new Map(); // email → { transacciones, valor, anomalias }
-  const metodos = new Map(); // método → { transacciones, valor }
+  const metodos = new Map(); // método → { transacciones, sospechosas, valor }
   let valorTotal = 0;
+  let valorSospechoso = 0; // suma de las transacciones sospechosas o rechazadas
 
   for (const t of transacciones) {
+    const sospechosa = t.estado !== "procesada";
     valorTotal += t.value;
+    if (sospechosa) valorSospechoso += t.value;
     contar(porEstado, t.estado);
+    horas[new Date(t.date).getHours()].transacciones++;
 
     const franja = porFranja[franjaHoraria(t.date).nombre];
     franja.transacciones++;
     franja.valor += t.value;
 
     const dia = fechaLocalISO(t.date);
-    if (!dias.has(dia)) dias.set(dia, { fecha: dia, transacciones: 0, sospechosas: 0, valor: 0 });
+    if (!dias.has(dia)) dias.set(dia, { fecha: dia, transacciones: 0, sospechosas: 0, anomalias: 0, valor: 0 });
     const d = dias.get(dia);
     d.transacciones++;
     d.valor += t.value;
-    if (t.estado !== "procesada") d.sospechosas++;
+    if (sospechosa) d.sospechosas++;
 
     if (!usuarios.has(t.user)) usuarios.set(t.user, { user: t.user, transacciones: 0, valor: 0, anomalias: 0 });
     const u = usuarios.get(t.user);
     u.transacciones++;
     u.valor += t.value;
 
-    if (!metodos.has(t.paymentMethod)) metodos.set(t.paymentMethod, { metodo: t.paymentMethod, transacciones: 0, valor: 0 });
+    if (!metodos.has(t.paymentMethod)) {
+      metodos.set(t.paymentMethod, { metodo: t.paymentMethod, transacciones: 0, sospechosas: 0, valor: 0 });
+    }
     const mp = metodos.get(t.paymentMethod);
     mp.transacciones++;
     mp.valor += t.value;
+    if (sospechosa) mp.sospechosas++;
   }
 
   const porTipo = {};
   const porNivel = {};
   const porEstadoAnomalia = {};
+  const afectados = new Set(); // emails distintos con al menos una anomalía
   for (const a of anomalias) {
     contar(porTipo, a.tipo);
     contar(porNivel, a.nivel);
     contar(porEstadoAnomalia, a.estado);
+    afectados.add(a.usuario);
     const u = usuarios.get(a.usuario);
     if (u) u.anomalias++;
+
+    const txn = transaccionPorId.get(String(a.transaccion_id));
+    if (txn) {
+      horas[new Date(txn.date).getHours()].anomalias++;
+      dias.get(fechaLocalISO(txn.date)).anomalias++;
+    }
   }
 
   const total = transacciones.length;
@@ -304,11 +337,13 @@ export async function estadisticas({ desde, hasta } = {}) {
       transacciones: total,
       valorTotal,
       valorPromedio: total === 0 ? 0 : Math.round(valorTotal / total),
+      valorSospechoso,
       porEstado,
     },
     anomalias: {
       total: anomalias.length,
       transaccionesConAnomalia: conAnomalia,
+      usuariosAfectados: afectados.size,
       porTipo,
       porNivel,
       porEstado: porEstadoAnomalia,
@@ -316,6 +351,7 @@ export async function estadisticas({ desde, hasta } = {}) {
     porcentajeSospechosas: porcentaje(conAnomalia, total),
     porPeriodo: {
       franjas: porFranja,
+      horas,
       dias: [...dias.values()].sort((a, b) => a.fecha.localeCompare(b.fecha)),
     },
     usuariosActivos: {
@@ -326,6 +362,26 @@ export async function estadisticas({ desde, hasta } = {}) {
       .map((mp) => ({ ...mp, porcentaje: porcentaje(mp.transacciones, total) }))
       .sort((a, b) => b.transacciones - a.transacciones),
   };
+}
+
+/**
+ * SIMULA el terminal de pago: completa idTxn (siguiente número), date (ahora),
+ * ip (la del cliente) y firma la transacción con la llave secreta. Existe para
+ * poder probar desde el frontend sin poner la llave en el navegador; en un
+ * sistema real la firma la genera el terminal o la pasarela, nunca esta API.
+ */
+export async function firmarTransaccion({ user, value, paymentMethod } = {}, ip = "") {
+  const ultima = await Transaccion.findOne().sort({ idTxn: -1 }).select("idTxn").lean();
+  const txn = {
+    idTxn: (ultima?.idTxn ?? 0) + 1,
+    user: typeof user === "string" ? user.trim() : user,
+    date: new Date().toISOString(),
+    value,
+    ip: ip.replace(/^::ffff:/, "").replace(/^::1$/, "127.0.0.1"),
+    paymentMethod: typeof paymentMethod === "string" ? paymentMethod.trim() : paymentMethod,
+  };
+  validarEntrada(txn); // mismos mensajes de error que al procesar
+  return { ...txn, hash: generarHash(txn) };
 }
 
 /** Cambia el estado de revisión de una anomalía (abierta, revisada, descartada). */
