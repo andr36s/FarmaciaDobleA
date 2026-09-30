@@ -10,6 +10,18 @@ Proyecto de **Programación Avanzada**. Sistema de domicilios de una farmacia en
 
 Todas las estructuras y algoritmos están hechos **a mano**, sin librerías. La explicación detallada para la sustentación está en [`docs/SUSTENTACION.md`](docs/SUSTENTACION.md).
 
+## Actividades académicas
+
+El proyecto cubre tres actividades del curso. En el frontend, cada página lleva un chip **Act 1 / Act 2 / Act 3** en el menú y un banner con los requisitos que cumple; la página de **Inicio** es el mapa del proyecto.
+
+| Actividad | Tema | Páginas | Archivos principales |
+|---|---|---|---|
+| **1** | Complejidad computacional: búsqueda lineal y binaria, total iterativo y recursivo, conteo de operaciones, Big O, progresión aritmética y regresión lineal | Análisis, Fidelización, Predicción (y la comparación de búsquedas en Pedidos) | `backend/src/algoritmos/` (`busqueda.js`, `totales.js`, `recursivo.js`, `generador.js`, `benchmark.js`), `backend/src/analisis/` (`progresion.js`, `regresion.js`), `frontend/src/pages/Analisis.jsx`, `Fidelizacion.jsx`, `Prediccion.jsx` |
+| **2** | Estructuras de datos: cola, pila, grafo y Dijkstra; distancias y gasolina de cada entrega | Despacho, Mapa, Pedidos | `backend/src/estructuras/` (`Cola.js`, `Pila.js`, `Grafo.js`, `dijkstra.js`), `backend/src/servicios/despacho.js`, `combustible.js`, `backend/src/seed/fijos.js`, `frontend/src/pages/Despacho.jsx`, `Mapa.jsx`, `Pedidos.jsx`, `frontend/src/components/GrafoSVG.jsx` |
+| **3** | Técnicas de resolución: ventana deslizante, firma HMAC-SHA256 y detección de fraude | Transacciones, Seguridad | `backend/src/estructuras/VentanaDeslizante.js`, `backend/src/utils/hashTransaccion.js`, `backend/src/servicios/transacciones.js`, `backend/src/models/Transaccion.js`, `Anomalia.js`, `backend/src/seed/seedTransacciones.js`, `frontend/src/pages/Transacciones.jsx`, `Seguridad.jsx` |
+
+Las pruebas de cada actividad están en `backend/test/` (ver [Pruebas](#pruebas)). La guía para la sustentación está en [`docs/SUSTENTACION.md`](docs/SUSTENTACION.md).
+
 ## Tecnologías
 
 | Parte | Tecnología |
@@ -40,10 +52,10 @@ FarmaciaDobleA/
 ├── frontend/
 │   └── src/
 │       ├── api/cliente.js axios apuntando a http://localhost:3000/api
-│       ├── components/    Layout (sidebar), Tarjeta, GrafoSVG
+│       ├── components/    Layout (sidebar), Tarjeta, GrafoSVG, BannerActividad
 │       ├── pages/         Inicio, Despacho, Pedidos, Mapa, Analisis, Fidelizacion, Prediccion,
 │       │                  Transacciones, Seguridad
-│       └── utils/         formato (números y fechas), graficas (colores de recharts), fraude (textos)
+│       └── utils/         formato, graficas (colores de recharts), fraude (textos), actividades
 └── docs/SUSTENTACION.md
 ```
 
@@ -84,10 +96,10 @@ Los comandos son para PowerShell. Se parte de la carpeta raíz del proyecto (`Fa
 Con MongoDB corriendo, desde `backend/`:
 
 ```
-npm run seed
+npm run seed:todo
 ```
 
-El seed **borra todas las colecciones** y crea:
+Carga los datos de **las tres actividades** en un solo paso: ejecuta `seed.js` (farmacia) y, si termina bien, `seedTransacciones.js` (pagos). Cada uno **borra primero sus colecciones**, así que también elimina las transacciones y anomalías creadas a mano en pruebas anteriores. Crea:
 
 | Datos | Cantidad |
 |---|---|
@@ -97,10 +109,14 @@ El seed **borra todas las colecciones** y crea:
 | Clientes (con faker) | 200, ninguno en la sede |
 | Pedidos entregados | ~1.400, de los últimos 30 días, con tendencia creciente (≈ 30 + 1,2·día) |
 | Pedidos pendientes de hoy | 15 (llenan la cola) |
+| Transacciones (Actividad 3) | 500 de los últimos 7 días, 25 usuarios, 30 sospechosas en 10 ráfagas |
+| Anomalías | Las que detectan las reglas al procesar esas transacciones (≈ 10 `POSIBLE_FRAUDE` + algunos `LIMITE_HORARIO`) |
 
-Los códigos de pedido son secuenciales desde 1001 en orden de fecha, por eso la lista ordenada por código sirve para la búsqueda binaria. Al terminar, el seed imprime un resumen.
+Los códigos de pedido son secuenciales desde 1001 en orden de fecha, por eso la lista ordenada por código sirve para la búsqueda binaria. Al terminar, cada parte imprime un resumen.
 
-> Para repetir la demo desde cero: detén el backend, ejecuta `npm run seed` y vuelve a levantarlo. La cola y la pila viven en la memoria del servidor.
+Si solo quieres recargar una parte: `npm run seed` (farmacia: borra productos, clientes, pedidos, entregas, comunas, vías y configuración) o `npm run seed:txn` (solo transacciones y anomalías). Ninguno de los dos borra los datos del otro.
+
+> Para repetir la demo desde cero: detén el backend, ejecuta `npm run seed:todo` y vuelve a levantarlo. La cola y la pila viven en la memoria del servidor, así que el backend debe reiniciarse para leer los pedidos nuevos.
 
 ## Ejecución
 
@@ -154,6 +170,8 @@ Otros comandos:
 | Dónde | Comando | Qué hace |
 |---|---|---|
 | backend | `npm start` | Servidor sin recarga automática |
+| backend | `npm run seed:todo` | Datos de las tres actividades (farmacia + transacciones) |
+| backend | `npm run seed` / `npm run seed:txn` | Solo la farmacia / solo las transacciones |
 | frontend | `npm run build` | Versión de producción en `frontend/dist` |
 | frontend | `npm run preview` | Sirve el build de producción |
 | frontend | `npm run lint` | Revisa el código con oxlint |
@@ -239,7 +257,7 @@ La verificación compara en tiempo constante (`crypto.timingSafeEqual`).
 | PATCH | `/anomalias/:id` | Cambia el estado: `{ "estado": "abierta" }`, `"revisada"` o `"descartada"` |
 
 ### Seed de transacciones
-Desde `backend/`, con MongoDB corriendo:
+`npm run seed:todo` ya lo incluye. Para recargar solo esta parte, desde `backend/` y con MongoDB corriendo:
 ```
 npm run seed:txn
 ```
@@ -260,7 +278,8 @@ El primer comando corre todo el proyecto; el segundo, solo las pruebas de este m
 | Síntoma | Solución |
 |---|---|
 | `No se pudo conectar a MongoDB: connect ECONNREFUSED 127.0.0.1:27017` | MongoDB no está corriendo: `docker start mongo-farmacia` o inicia el servicio de MongoDB |
-| El backend dice `El grafo está vacío` | Falta ejecutar `npm run seed` |
+| El backend dice `El grafo está vacío` | Falta ejecutar `npm run seed:todo` |
 | El frontend muestra "No se pudo conectar con el servidor" | El backend no está levantado en el puerto 3000 |
 | `EADDRINUSE` al levantar el backend | Ya hay otro proceso usando el puerto 3000; ciérralo o cambia `PORT` en `.env` |
+| Transacciones y Seguridad aparecen vacías | Falta cargar las transacciones: `npm run seed:todo` (o `npm run seed:txn`) |
 | Después de reiniciar el servidor, "Deshacer" está deshabilitado | Es lo esperado: la pila vive en memoria y se reinicia (la cola y los km sí se recuperan desde MongoDB) |

@@ -682,18 +682,23 @@ a { color: inherit; }
 .enlace-tabla { display: block; max-width: 15rem; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 
 /* ── Actividades académicas ── */
-/* Cada actividad define su color sólido y su versión RGB para las transparencias. */
-.act-1 { --act: #3b82f6; --act-rgb: 59 130 246; }
-.act-2 { --act: #10b981; --act-rgb: 16 185 129; }
-.act-3 { --act: #f59e0b; --act-rgb: 245 158 11; }
+/* Cada actividad define su color sólido (bordes y fondos), su versión RGB para
+   las transparencias y dos tonos solo para TEXTO, porque el color sólido no llega
+   a 4,5:1 ni sobre la barra oscura ni sobre fondo claro:
+     --act-claro   texto sobre fondo oscuro (chips del menú)       ≥ 4,7:1
+     --act-oscuro  texto sobre fondo claro (banners, tarjetas)      ≥ 4,7:1 */
+.act-1 { --act: #3b82f6; --act-rgb: 59 130 246; --act-claro: #bfdbfe; --act-oscuro: #1d4ed8; }
+.act-2 { --act: #10b981; --act-rgb: 16 185 129; --act-claro: #a7f3d0; --act-oscuro: #047857; }
+.act-3 { --act: #f59e0b; --act-rgb: 245 158 11; --act-claro: #fde68a; --act-oscuro: #92400e; }
 
-/* Chip "Act n" en la navegación */
+/* Chip "Act n" en la navegación (siempre sobre la barra oscura).
+   Contraste del texto ≥ 4,7:1 en reposo, hover y activo (WCAG AA). */
 .chip-act {
   margin-left: auto;
   padding: 2px 8px;
   border-radius: 10px;
   background: rgb(var(--act-rgb) / 20%);
-  color: var(--act);
+  color: var(--act-claro);
   font-size: 10px;
   font-weight: 600;
   line-height: 1.4;
@@ -712,7 +717,7 @@ a { color: inherit; }
 }
 .banner-fila { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; }
 .banner-texto { display: flex; align-items: baseline; gap: 0.2rem 0.6rem; flex-wrap: wrap; margin: 0; font-size: 0.92rem; }
-.banner-texto strong { color: var(--act); }
+.banner-texto strong { color: var(--act-oscuro); }
 .banner-texto span { color: var(--texto-suave); }
 .banner-boton {
   display: inline-flex;
@@ -767,7 +772,7 @@ a { color: inherit; }
   background: rgb(var(--act-rgb) / 12%);
   font-size: 1.6rem;
 }
-.actividad-numero { color: var(--act); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.actividad-numero { color: var(--act-oscuro); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .actividad-tarjeta h2 { font-size: 1.15rem; }
 .actividad-tarjeta p { margin: 0; color: var(--texto-suave); font-size: 0.9rem; }
 .actividad-paginas { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; padding-top: 0.6rem; }

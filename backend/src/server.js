@@ -20,7 +20,7 @@ async function iniciar() {
     resumen = await despacho.inicializar();
   } catch (error) {
     console.error("❌ No se pudo preparar el despacho:", error.message);
-    console.error("   Prueba a reiniciar los datos con: npm run seed");
+    console.error("   Prueba a reiniciar los datos con: npm run seed:todo");
     process.exit(1);
   }
   console.log(
@@ -28,7 +28,7 @@ async function iniciar() {
       `${resumen.enCola} pedidos en cola, ${resumen.km} km acumulados`
   );
   if (resumen.comunas === 0) {
-    console.warn("⚠️  El grafo está vacío. Ejecuta primero: npm run seed");
+    console.warn("⚠️  El grafo está vacío. Ejecuta primero: npm run seed:todo");
   }
 
   app.listen(PORT, () => {

@@ -8,7 +8,8 @@
     "start": "node src/server.js",
     "seed": "node src/seed/seed.js",
     "test": "node --test",
-    "seed:txn": "node src/seed/seedTransacciones.js"
+    "seed:txn": "node src/seed/seedTransacciones.js",
+    "seed:todo": "node src/seed/seed.js && node src/seed/seedTransacciones.js"
   },
   "license": "UNLICENSED",
   "type": "module",
