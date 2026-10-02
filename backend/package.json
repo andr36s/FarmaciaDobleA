@@ -9,7 +9,8 @@
     "seed": "node src/seed/seed.js",
     "test": "node --test",
     "seed:txn": "node src/seed/seedTransacciones.js",
-    "seed:todo": "node src/seed/seed.js && node src/seed/seedTransacciones.js"
+    "seed:todo": "node src/seed/seed.js && node src/seed/seedTransacciones.js",
+    "txn:vaciar": "node src/seed/vaciarTransacciones.js"
   },
   "license": "UNLICENSED",
   "type": "module",

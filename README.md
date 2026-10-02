@@ -207,9 +207,9 @@ Recibe pagos (`POST /api/transacciones`), los revisa con **tres reglas** y guard
 |---|---|---|---|
 | Integridad | El hash HMAC-SHA256 no coincide con los datos (fueron alterados o no traen firma) | `HASH_INVALIDO` | crítico |
 | Ráfaga | 3 o más transacciones del **mismo usuario** en 3 segundos (ventana deslizante) | `POSIBLE_FRAUDE` | alto |
-| Límite horario | El usuario supera el máximo de su franja: mañana (05:00–12:00) 10 · tarde (12:01–20:00) 6 · noche (20:01–04:59) 3 | `LIMITE_HORARIO` | medio |
+| Límite horario | El usuario supera el máximo de su franja: mañana (05:00:01–12:00:00) 10 · tarde (12:00:01–20:00:00) 6 · noche (20:00:01–05:00:00) 3 transacciones, según la hora del campo `date` | `LIMITE_HORARIO` | medio |
 
-La transacción queda **procesada** (sin anomalías), **sospechosa** (ráfaga o límite horario) o **rechazada** (hash inválido). Cada anomalía nace **abierta** y se puede marcar como **revisada** o **descartada**. La noche cruza la medianoche: las 02:00 del martes cuentan con la noche que empezó el lunes a las 20:01.
+La transacción queda **procesada** (sin anomalías), **sospechosa** (ráfaga o límite horario) o **rechazada** (hash inválido). Cada anomalía nace **abierta** y se puede marcar como **revisada** o **descartada**. La noche cruza la medianoche: las 02:00 del martes cuentan con la noche que empezó el lunes a las 20:00:01.
 
 En el frontend, **Transacciones** permite enviar pagos, simular una ráfaga o alterar el valor después de firmar, y muestra el veredicto. **Seguridad** es el tablero de anomalías (hoy, 7 días o 30 días) con gráficas por hora, por día y por método de pago.
 
@@ -233,18 +233,20 @@ Por cada transacción, `aplicarReglas` (`servicios/transacciones.js`) hace:
 Cada usuario tiene su propia lista, así que 3 pagos de usuarios **distintos** en el mismo segundo no generan nada. Se usa la **fecha de la transacción**, no la hora de llegada, para que el resultado no dependa de la red; la fecha va dentro de la firma, así que no se puede cambiar sin invalidar el hash. La ventana vive en memoria: si el servidor se reinicia empieza vacía, pero solo guardaba unos segundos de historia. El límite horario se cuenta en MongoDB y no se ve afectado.
 
 ### Firma de las transacciones
-`utils/hashTransaccion.js` firma `idTxn, user, date, value, paymentMethod` serializados como JSON con las llaves en orden alfabético y sin espacios (fecha en ISO 8601 UTC):
+`utils/hashTransaccion.js` firma igual que el generador del docente en Python (`json.dumps(txn, sort_keys=True, separators=(",", ":"))` y `hmac.new(llave, datos.encode("utf-8"), hashlib.sha256).hexdigest()`). Se firman **todos** los campos recibidos menos `hash` (también `ip` si viene), con las llaves en orden alfabético, sin espacios, la fecha como el texto exacto que llegó y los caracteres no ASCII como `\uXXXX` (`é` → `é`):
 ```
-{"date":"2026-09-30T14:05:00.000Z","idTxn":7,"paymentMethod":"Nequi","user":"ana@correo.com","value":25000}
+{"date":"2026-09-23T10:30:01.120","idTxn":10001,"paymentMethod":"Débito","user":"aa@aa.com","value":50000}
 ```
+Campos obligatorios: `idTxn, user, date, value, paymentMethod, hash`. `ip` es opcional.
 La verificación compara en tiempo constante (`crypto.timingSafeEqual`).
 
 ### Configuración (opcional, en `backend/.env`)
 | Variable | Por defecto | Uso |
 |---|---|---|
-| `HASH_SECRET` | `appresso_secret_key_2026` | Llave del HMAC |
+| `HASH_SECRET` | `mi_llave_privada_123` | Llave del HMAC (la del docente) |
 | `VENTANA_SEGUNDOS` | `3` | Duración de la ventana deslizante |
 | `LIMITE_VENTANA` | `3` | Transacciones dentro de la ventana que disparan `POSIBLE_FRAUDE` |
+| `LIMITE_MANANA` / `LIMITE_TARDE` / `LIMITE_NOCHE` | `10` / `6` / `3` | Máximo de transacciones por usuario en cada franja |
 
 ### Endpoints
 | Método | Ruta | Descripción |
@@ -262,6 +264,26 @@ La verificación compara en tiempo constante (`crypto.timingSafeEqual`).
 npm run seed:txn
 ```
 Borra **solo** las transacciones y las anomalías (no toca los pedidos) y genera 500 pagos de los últimos 7 días: 25 usuarios, montos de $5.000 a $200.000 y métodos Tarjeta, Efectivo, Nequi y Daviplata. De ellos, 30 son sospechosos: 10 ráfagas de 3 pagos del mismo usuario separados 1–2 s. Todos llevan su hash correcto y se procesan con las **mismas reglas de la API**, así que las anomalías no se inventan: salen 10 `POSIBLE_FRAUDE` (la tercera de cada ráfaga) más algunos `LIMITE_HORARIO` que aparecen solos con los datos aleatorios. A su vez, `npm run seed` no borra las transacciones.
+
+### Día de la entrega: URL pública con ngrok
+El docente envía sus transacciones por POST a una URL pública, así que el backend se expone con un túnel. Se usa [ngrok](https://ngrok.com/download): crear una cuenta gratis y, una sola vez, ejecutar `ngrok config add-authtoken <TU_TOKEN>` (el token está en el panel de ngrok).
+
+1. **Vaciar las transacciones** (desde `backend/`, con MongoDB corriendo):
+   ```
+   npm run txn:vaciar
+   ```
+   Borra solo las transacciones y las anomalías, sin insertar nada. Así los `idTxn` del docente no chocan con los del seed (1 a 500), que la API rechazaría con **409**.
+2. **Levantar (o reiniciar) el backend**: `npm run dev`. Hay que reiniciarlo después de vaciar, porque la ventana deslizante vive en memoria.
+3. **Abrir el túnel** en otra terminal:
+   ```
+   ngrok http 3000
+   ```
+   ngrok muestra una línea `Forwarding https://xxxx.ngrok-free.app -> http://localhost:3000`.
+4. **Probar desde otro equipo o el celular**: abrir `https://xxxx.ngrok-free.app/api/salud`. Debe responder `"ok": true` y `"baseDatos": "conectada"`. En el navegador, ngrok puede mostrar antes un aviso: se pulsa *Visit Site*. A los scripts no se les muestra.
+5. **Entregar al docente** la URL del endpoint: `https://xxxx.ngrok-free.app/api/transacciones`.
+6. Al terminar la generación, el resultado se ve en las páginas **Transacciones** y **Seguridad** del frontend local (http://localhost:5173).
+
+No hay que cerrar ni la terminal de ngrok ni la del backend durante la generación. Si ngrok se reinicia, la URL cambia (en el plan gratis) y hay que darle la nueva al docente.
 
 ### Pruebas del módulo
 Desde `backend/`:
@@ -282,4 +304,7 @@ El primer comando corre todo el proyecto; el segundo, solo las pruebas de este m
 | El frontend muestra "No se pudo conectar con el servidor" | El backend no está levantado en el puerto 3000 |
 | `EADDRINUSE` al levantar el backend | Ya hay otro proceso usando el puerto 3000; ciérralo o cambia `PORT` en `.env` |
 | Transacciones y Seguridad aparecen vacías | Falta cargar las transacciones: `npm run seed:todo` (o `npm run seed:txn`) |
+| El docente recibe **409** "Ya existe una transacción con idTxn…" | Quedaron las transacciones del seed: `npm run txn:vaciar` y reiniciar el backend |
+| Todas las transacciones del docente salen `HASH_INVALIDO` | La forma de firmar no coincide con la del docente; revisar `backend/src/utils/hashTransaccion.js` contra las diapositivas |
+| La URL de ngrok responde `ERR_NGROK_8012` | ngrok está abierto pero el backend no corre en el puerto 3000 |
 | Después de reiniciar el servidor, "Deshacer" está deshabilitado | Es lo esperado: la pila vive en memoria y se reinicia (la cola y los km sí se recuperan desde MongoDB) |

@@ -26,14 +26,15 @@ import VentanaDeslizante from "../estructuras/VentanaDeslizante.js";
 import { generarHash, verificarHash } from "../utils/hashTransaccion.js";
 import { errorHttp } from "../utils/errorHttp.js";
 import { fechaLocalISO } from "../utils/fechas.js";
-import { VENTANA_SEGUNDOS, LIMITE_VENTANA } from "../config/parametros.js";
+import { VENTANA_SEGUNDOS, LIMITE_VENTANA, LIMITES_HORARIO } from "../config/parametros.js";
 import Transaccion from "../models/Transaccion.js";
 import Anomalia from "../models/Anomalia.js";
 
 const ventana = new VentanaDeslizante(VENTANA_SEGUNDOS);
 
-// Máximo de transacciones de un mismo usuario en cada franja del día.
-export const LIMITES_HORARIO = { manana: 10, tarde: 6, noche: 3 };
+// Máximo de TRANSACCIONES de un mismo usuario en cada franja del día
+// (10 / 6 / 3 por defecto, configurable en parametros.js o en el .env).
+export { LIMITES_HORARIO };
 
 const GRAVEDAD = { bajo: 1, medio: 2, alto: 3, critico: 4 };
 const MS_DIA = 24 * 60 * 60 * 1000;
@@ -52,46 +53,72 @@ function enSerie(operacion) {
 // ── Franjas horarias ─────────────────────────────────────────────
 
 /**
- * Franja del día a la que pertenece una fecha (hora LOCAL del servidor):
- *   mañana 05:00 – 12:00 · tarde 12:01 – 20:00 · noche 20:01 – 04:59
+ * Franja del día a la que pertenece una fecha, según la HORA DEL CAMPO date
+ * de la transacción (bordes inclusivos, al segundo):
+ *   mañana 05:00:01 – 12:00:00 · tarde 12:00:01 – 20:00:00 · noche 20:00:01 – 05:00:00
  * La noche cruza la medianoche: 02:00 del martes pertenece a la noche que
- * empezó el lunes a las 20:01. Devuelve el nombre, el máximo permitido y el
- * rango [inicio, fin] de esa franja concreta, para contar en Mongo.
+ * empezó el lunes a las 20:00:01. Devuelve el nombre, el máximo permitido y
+ * el rango [inicio, fin] de esa franja concreta, para contar en Mongo.
  */
 export function franjaHoraria(fecha) {
   const f = new Date(fecha);
-  const minutos = f.getHours() * 60 + f.getMinutes();
+  const segundos = f.getHours() * 3600 + f.getMinutes() * 60 + f.getSeconds();
   const a = f.getFullYear();
   const m = f.getMonth();
   const d = f.getDate();
-  const en = (dia, h, min) => new Date(a, m, dia, h, min, 0, 0);
+  const en = (dia, h, s, ms) => new Date(a, m, dia, h, 0, s, ms); // h:00:ss.ms
+  const H = 3600;
 
-  let nombre, inicio, finExclusivo;
-  if (minutos >= 5 * 60 && minutos <= 12 * 60) {
+  let nombre, inicio, fin;
+  if (segundos > 5 * H && segundos <= 12 * H) {
     nombre = "manana";
-    [inicio, finExclusivo] = [en(d, 5, 0), en(d, 12, 1)];
-  } else if (minutos > 12 * 60 && minutos <= 20 * 60) {
+    [inicio, fin] = [en(d, 5, 1, 0), en(d, 12, 0, 999)];
+  } else if (segundos > 12 * H && segundos <= 20 * H) {
     nombre = "tarde";
-    [inicio, finExclusivo] = [en(d, 12, 1), en(d, 20, 1)];
-  } else if (minutos > 20 * 60) {
-    nombre = "noche"; // de hoy 20:01 a mañana 04:59
-    [inicio, finExclusivo] = [en(d, 20, 1), en(d + 1, 5, 0)];
+    [inicio, fin] = [en(d, 12, 1, 0), en(d, 20, 0, 999)];
+  } else if (segundos > 20 * H) {
+    nombre = "noche"; // de hoy 20:00:01 a mañana 05:00:00
+    [inicio, fin] = [en(d, 20, 1, 0), en(d + 1, 5, 0, 999)];
   } else {
-    nombre = "noche"; // madrugada: la noche empezó ayer a las 20:01
-    [inicio, finExclusivo] = [en(d - 1, 20, 1), en(d, 5, 0)];
+    nombre = "noche"; // madrugada: la noche empezó ayer a las 20:00:01
+    [inicio, fin] = [en(d - 1, 20, 1, 0), en(d, 5, 0, 999)];
   }
-  return {
-    nombre,
-    maximo: LIMITES_HORARIO[nombre],
-    inicio,
-    fin: new Date(finExclusivo.getTime() - 1),
-  };
+  return { nombre, maximo: LIMITES_HORARIO[nombre], inicio, fin };
 }
 
 // ── Validación de la entrada ─────────────────────────────────────
 
-function validarEntrada(datos) {
-  const { idTxn, user, date, value, ip = "", paymentMethod, hash = "" } = datos ?? {};
+// "2026-09-23T10:30:01.120" (también con espacio en vez de T, sin segundos o
+// sin milisegundos). Si trae zona ("Z", "-05:00") se ignora: la hora que
+// cuenta es la escrita en el texto.
+const FECHA_TEXTO = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?/;
+
+/**
+ * Convierte el campo date en un Date con la hora LOCAL tal como viene escrita
+ * en el texto, para que la franja horaria use esa hora. Devuelve null si no
+ * es una fecha válida. Un Date (lo usa el seed) se acepta tal cual.
+ */
+function leerFecha(date) {
+  if (date instanceof Date) return Number.isNaN(date.getTime()) ? null : date;
+  if (typeof date !== "string") return null;
+  const p = FECHA_TEXTO.exec(date.trim());
+  if (!p) return null;
+  const [a, m, d, h, min, s] = p.slice(1, 7).map((x) => Number(x ?? 0));
+  const ms = Number((p[7] ?? "0").padEnd(3, "0").slice(0, 3));
+  const f = new Date(a, m - 1, d, h, min, s, ms);
+  // Date "corre" las fechas imposibles (30 de febrero → 2 de marzo): se rechazan.
+  const exacta = f.getMonth() === m - 1 && f.getDate() === d && h < 24 && min < 60 && s < 60;
+  return exacta ? f : null;
+}
+
+/**
+ * Exige idTxn, user, date, value, paymentMethod y hash; ip es opcional.
+ * Devuelve la transacción lista para guardar y, aparte, "firmados": TODOS
+ * los campos tal como llegaron menos el hash (date en su texto original y
+ * cualquier campo extra), que son los que se verifican contra el hash.
+ */
+export function validarEntrada(datos) {
+  const { idTxn, user, date, value, ip = "", paymentMethod, hash } = datos ?? {};
 
   if (!Number.isInteger(idTxn) || idTxn < 1) {
     throw errorHttp(400, "idTxn debe ser un número entero positivo");
@@ -99,9 +126,9 @@ function validarEntrada(datos) {
   if (typeof user !== "string" || !EMAIL.test(user)) {
     throw errorHttp(400, "user debe ser un email válido");
   }
-  const fecha = new Date(date);
-  if (date === undefined || date === null || Number.isNaN(fecha.getTime())) {
-    throw errorHttp(400, "date debe ser una fecha válida (ej. 2026-09-30T14:05:00Z)");
+  const fecha = leerFecha(date);
+  if (!fecha) {
+    throw errorHttp(400, "date debe ser una fecha válida (ej. 2026-09-23T10:30:01.120)");
   }
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
     throw errorHttp(400, "value debe ser un número mayor o igual a 0");
@@ -109,10 +136,23 @@ function validarEntrada(datos) {
   if (typeof paymentMethod !== "string" || paymentMethod.trim() === "") {
     throw errorHttp(400, "paymentMethod es obligatorio");
   }
-  if (typeof ip !== "string" || typeof hash !== "string") {
-    throw errorHttp(400, "ip y hash deben ser texto");
+  if (typeof hash !== "string" || hash.trim() === "") {
+    throw errorHttp(400, "hash es obligatorio");
   }
-  return { idTxn, user: user.trim(), date: fecha, value, ip, paymentMethod: paymentMethod.trim(), hash };
+  if (typeof ip !== "string") {
+    throw errorHttp(400, "ip debe ser texto");
+  }
+  const { hash: _hash, ...firmados } = datos; // eslint-disable-line no-unused-vars
+  return {
+    idTxn,
+    user: user.trim(),
+    date: fecha,
+    value,
+    ip,
+    paymentMethod: paymentMethod.trim(),
+    hash: hash.trim(),
+    firmados,
+  };
 }
 
 // ── Procesamiento ────────────────────────────────────────────────
@@ -128,7 +168,9 @@ export function aplicarReglas(txn, ventanaUsuarios, enFranja, limiteVentana = LI
   const detectadas = [];
 
   // Regla 1: integridad. Si el hash no corresponde, los datos pudieron alterarse.
-  if (!verificarHash(txn, txn.hash)) {
+  // Se verifica sobre los campos tal como llegaron (txn.firmados); si no
+  // vienen (pruebas de esta función), sobre la misma transacción.
+  if (!verificarHash(txn.firmados ?? txn, txn.hash)) {
     detectadas.push({ tipo: "HASH_INVALIDO", nivel: "critico", cantidad_transacciones: 1, ventana_segundos: 0 });
   }
 
@@ -169,7 +211,7 @@ export function aplicarReglas(txn, ventanaUsuarios, enFranja, limiteVentana = LI
  */
 export function procesarTransaccion(datos) {
   return enSerie(async () => {
-    const txn = validarEntrada(datos);
+    const { firmados, ...txn } = validarEntrada(datos);
     if (await Transaccion.exists({ idTxn: txn.idTxn })) {
       throw errorHttp(409, `Ya existe una transacción con idTxn ${txn.idTxn}`);
     }
@@ -182,7 +224,7 @@ export function procesarTransaccion(datos) {
         date: { $gte: franja.inicio, $lte: franja.fin },
       })) + 1;
 
-    const { detectadas, estado } = aplicarReglas(txn, ventana, enFranja);
+    const { detectadas, estado } = aplicarReglas({ ...txn, firmados }, ventana, enFranja);
 
     // Primero la transacción: las anomalías necesitan su _id.
     const transaccion = await Transaccion.create({ ...txn, estado });
@@ -364,6 +406,13 @@ export async function estadisticas({ desde, hasta } = {}) {
   };
 }
 
+/** Fecha y hora local como texto, sin zona: "2026-09-23T10:30:01.120". */
+function fechaHoraLocal(f) {
+  const dos = (n) => String(n).padStart(2, "0");
+  const ms = String(f.getMilliseconds()).padStart(3, "0");
+  return `${fechaLocalISO(f)}T${dos(f.getHours())}:${dos(f.getMinutes())}:${dos(f.getSeconds())}.${ms}`;
+}
+
 /**
  * SIMULA el terminal de pago: completa idTxn (siguiente número), date (ahora),
  * ip (la del cliente) y firma la transacción con la llave secreta. Existe para
@@ -375,13 +424,14 @@ export async function firmarTransaccion({ user, value, paymentMethod } = {}, ip 
   const txn = {
     idTxn: (ultima?.idTxn ?? 0) + 1,
     user: typeof user === "string" ? user.trim() : user,
-    date: new Date().toISOString(),
+    date: fechaHoraLocal(new Date()), // mismo formato que el generador del docente
     value,
     ip: ip.replace(/^::ffff:/, "").replace(/^::1$/, "127.0.0.1"),
     paymentMethod: typeof paymentMethod === "string" ? paymentMethod.trim() : paymentMethod,
   };
-  validarEntrada(txn); // mismos mensajes de error que al procesar
-  return { ...txn, hash: generarHash(txn) };
+  const firmada = { ...txn, hash: generarHash(txn) }; // firma todos los campos, también ip
+  validarEntrada(firmada); // mismos mensajes de error que al procesar
+  return firmada;
 }
 
 /** Cambia el estado de revisión de una anomalía (abierta, revisada, descartada). */

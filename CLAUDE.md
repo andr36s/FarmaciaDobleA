@@ -121,18 +121,19 @@ Nota: la pila vive en memoria; si el servidor se reinicia, el historial de desha
 
 ## Detección de fraude (Actividad 3)
 
-- utils/hashTransaccion.js: generarHash / verificarHash. HMAC-SHA256 con HASH_SECRET sobre JSON canónico (llaves en orden alfabético, sin espacios, date en ISO UTC) de idTxn, user, date, value, paymentMethod. Comparación con crypto.timingSafeEqual.
+- utils/hashTransaccion.js: generarHash / verificarHash. HMAC-SHA256 con HASH_SECRET sobre el mismo JSON que Python json.dumps(sort_keys=True, separators=(",",":")): TODOS los campos recibidos excepto hash (ip incluida si viene), llaves en orden alfabético (recursivo), sin espacios, date como el texto exacto recibido, no ASCII escapado como \uXXXX en minúsculas. Comparación con crypto.timingSafeEqual. Probado con los vectores del docente.
 - servicios/transacciones.js:
   - aplicarReglas(txn, ventana, enFranja): función pura (sin Mongo), probada en test/transacciones.test.js.
     1. Hash no coincide → HASH_INVALIDO, nivel 'critico'.
     2. Ventana deslizante: agregar → limpiar → contar; 3+ (LIMITE_VENTANA) del mismo usuario en VENTANA_SEGUNDOS → POSIBLE_FRAUDE, nivel 'alto'.
-    3. franjaHoraria: mañana 05:00–12:00 máx 10, tarde 12:01–20:00 máx 6, noche 20:01–04:59 máx 3 (la noche cruza la medianoche); superar → LIMITE_HORARIO, nivel 'medio'. Se cuenta por usuario en la franja de ese día, en Mongo.
+    3. franjaHoraria: según la hora escrita en el campo date; mañana 05:00:01–12:00:00 máx 10, tarde 12:00:01–20:00:00 máx 6, noche 20:00:01–05:00:00 máx 3 (bordes inclusivos al segundo, la noche cruza la medianoche; 10/6/3 son número de transacciones); superar → LIMITE_HORARIO, nivel 'medio'. Se cuenta por usuario en la franja de ese día, en Mongo.
     Estado: 'rechazada' si hay HASH_INVALIDO, 'sospechosa' si hay otra anomalía, si no 'procesada'.
   - procesarTransaccion(datos): valida (400), idTxn repetido (409), cuenta la franja en Mongo, aplica reglas y guarda transacción + anomalías. Se ejecuta en serie (enSerie). Devuelve { transaccion, anomalia (la más grave), anomalias, estado }.
   - La ventana usa el campo date de la transacción (no la hora de llegada) y vive en memoria.
   - firmarTransaccion: SIMULA el terminal de pago para el frontend (no expone la llave al navegador).
   - estadisticas({ desde, hasta }): totales, anomalías por tipo/nivel/estado, porcentaje, usuarios afectados, valor sospechoso, por franja/hora/día, usuarios activos, métodos de pago.
-- parametros.js: HASH_SECRET (default "appresso_secret_key_2026"), VENTANA_SEGUNDOS (3), LIMITE_VENTANA (3).
+- parametros.js: HASH_SECRET (default "mi_llave_privada_123", la del docente), VENTANA_SEGUNDOS (3), LIMITE_VENTANA (3), LIMITES_HORARIO (LIMITE_MANANA 10, LIMITE_TARDE 6, LIMITE_NOCHE 3).
+- validarEntrada exige idTxn, user, date, value, paymentMethod y hash (400); ip es opcional. date se acepta como "AAAA-MM-DDTHH:MM:SS(.mmm)" y se toma la hora tal como está escrita (hora local; si trae zona al final, se ignora).
 
 ## API (prefijo /api)
 
@@ -163,6 +164,6 @@ Diseño limpio, colores verde farmacia, responsive básico. Todos los textos en 
 
 ## Scripts
 
-backend: dev (nodemon), start, seed, seed:txn, seed:todo, test. frontend: dev, build, lint.
+backend: dev (nodemon), start, seed, seed:txn, seed:todo, txn:vaciar (borra solo transacciones y anomalías, para la generación del docente), test. frontend: dev, build, lint.
 Pruebas: las de transacciones.test.js que usan Mongo trabajan sobre la base aparte "farmaciadoblea_test" (se borra al terminar) y se omiten si Mongo no responde.
 README con pasos de instalación y ejecución.

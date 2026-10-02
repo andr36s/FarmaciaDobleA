@@ -13,6 +13,8 @@ import { MONGO_URI } from "../src/config/parametros.js";
 import {
   aplicarReglas,
   franjaHoraria,
+  validarEntrada,
+  LIMITES_HORARIO,
   procesarTransaccion,
   reiniciarVentana,
 } from "../src/servicios/transacciones.js";
@@ -100,18 +102,134 @@ test("límites horarios: mañana 10, tarde 6, noche 3 (se marca al superarlos)",
   }
 });
 
-test("franjas: límites exactos y la noche cruza la medianoche", () => {
-  assert.equal(franjaHoraria(el(5, 0)).nombre, "manana");
-  assert.equal(franjaHoraria(el(12, 0)).nombre, "manana");
-  assert.equal(franjaHoraria(el(12, 1)).nombre, "tarde");
-  assert.equal(franjaHoraria(el(20, 0)).nombre, "tarde");
-  assert.equal(franjaHoraria(el(20, 1)).nombre, "noche");
-  assert.equal(franjaHoraria(el(4, 59)).nombre, "noche");
+test("franjas al segundo: 05:00:01–12:00:00, 12:00:01–20:00:00, 20:00:01–05:00:00", () => {
+  const casos = [
+    [el(5, 0, 0), "noche"], // 05:00:00 todavía es noche
+    [el(5, 0, 1), "manana"],
+    [el(12, 0, 0), "manana"],
+    [new Date(2026, 0, 15, 12, 0, 0, 999), "manana"], // los milisegundos no cambian la franja
+    [el(12, 0, 1), "tarde"],
+    [el(20, 0, 0), "tarde"],
+    [el(20, 0, 1), "noche"],
+    [el(0, 0, 0), "noche"],
+  ];
+  for (const [fecha, franja] of casos) {
+    assert.equal(franjaHoraria(fecha).nombre, franja, fecha.toTimeString().slice(0, 8));
+  }
 
+  // Rangos que se cuentan en Mongo (inicio y fin incluidos).
+  assert.deepEqual(franjaHoraria(el(9)).inicio, el(5, 0, 1));
+  assert.deepEqual(franjaHoraria(el(9)).fin, new Date(2026, 0, 15, 12, 0, 0, 999));
   // Las 02:00 del 15 pertenecen a la misma noche que las 23:00 del 14.
-  assert.deepEqual(franjaHoraria(el(2, 0)).inicio, el(20, 1, 0, 14));
-  assert.deepEqual(franjaHoraria(el(23, 0, 0, 14)).inicio, el(20, 1, 0, 14));
-  assert.deepEqual(franjaHoraria(el(2, 0)).fin, new Date(el(5, 0).getTime() - 1));
+  assert.deepEqual(franjaHoraria(el(2, 0)).inicio, el(20, 0, 1, 14));
+  assert.deepEqual(franjaHoraria(el(23, 0, 0, 14)).inicio, el(20, 0, 1, 14));
+  assert.deepEqual(franjaHoraria(el(2, 0)).fin, new Date(2026, 0, 15, 5, 0, 0, 999));
+});
+
+test("10 / 6 / 3 son NÚMERO DE TRANSACCIONES por franja (configurables)", () => {
+  assert.deepEqual(LIMITES_HORARIO, { manana: 10, tarde: 6, noche: 3 });
+  assert.equal(franjaHoraria(el(9)).maximo, 10);
+  assert.equal(franjaHoraria(el(15)).maximo, 6);
+  assert.equal(franjaHoraria(el(22)).maximo, 3);
+});
+
+// ── Validación de la entrada ─────────────────────────────────────
+
+/** Transacción como la envía el generador del docente: date en texto, sin ip. */
+function delDocente(campos) {
+  const t = { idTxn: siguienteId++, value: 50000, paymentMethod: "Tarjeta", ...campos };
+  return { ...t, hash: generarHash(t) };
+}
+
+test("validarEntrada exige idTxn, user, date, value, paymentMethod y hash (400)", () => {
+  const base = delDocente({ user: "aa@aa.com", date: "2026-09-23T10:30:01.120" });
+  for (const campo of ["idTxn", "user", "date", "value", "paymentMethod", "hash"]) {
+    const { [campo]: _quitado, ...incompleta } = base; // eslint-disable-line no-unused-vars
+    assert.throws(() => validarEntrada(incompleta), (e) => e.status === 400, `sin ${campo}`);
+  }
+  assert.throws(() => validarEntrada({ ...base, hash: "" }), (e) => e.status === 400);
+  assert.throws(() => validarEntrada({ ...base, date: "2026-02-30T10:00:00" }), (e) => e.status === 400);
+});
+
+test("ip es OPCIONAL y la fecha conserva la hora escrita en el texto", () => {
+  const datos = delDocente({ user: "aa@aa.com", date: "2026-09-23T10:30:01.120" });
+  const txn = validarEntrada(datos);
+  assert.equal(txn.ip, "");
+  assert.deepEqual(txn.date, new Date(2026, 8, 23, 10, 30, 1, 120)); // 10:30:01.120 local
+  assert.equal(franjaHoraria(txn.date).nombre, "manana");
+  // Se firman los campos tal como llegaron: sin ip y con date en texto.
+  const { hash: _hash, ...sinHash } = datos; // eslint-disable-line no-unused-vars
+  assert.deepEqual(txn.firmados, sinHash);
+  assert.equal(aplicarReglas(txn, new VentanaDeslizante(3), 1).estado, "procesada");
+});
+
+test("la transacción del docente con su hash literal pasa validación y reglas (Tarjeta y Débito)", () => {
+  const base = { idTxn: 10001, user: "aa@aa.com", date: "2026-09-23T10:30:01.120", value: 50000 };
+  const recibidas = [
+    { ...base, paymentMethod: "Tarjeta", hash: "d94fa63f732e8d6b2dc28d408949d19f13b7568335969879d6bbde3777178756" },
+    { ...base, paymentMethod: "Débito", hash: "30198051fbdcb6ceb4a7ce0671fb0a7e211a4133fc1e9aa844cd1f2bc842a2e7" },
+  ];
+  for (const datos of recibidas) {
+    const r = aplicarReglas(validarEntrada(datos), new VentanaDeslizante(3), 1);
+    assert.equal(r.estado, "procesada", datos.paymentMethod);
+  }
+});
+
+test("si la transacción trae ip, la ip también va firmada", () => {
+  const conIp = delDocente({ user: "aa@aa.com", date: "2026-09-23T10:30:01.120", ip: "10.0.0.7" });
+  assert.equal(aplicarReglas(validarEntrada(conIp), new VentanaDeslizante(3), 1).estado, "procesada");
+  const ipCambiada = validarEntrada({ ...conIp, ip: "10.0.0.8" });
+  assert.deepEqual(tipos(aplicarReglas(ipCambiada, new VentanaDeslizante(3), 1)), ["HASH_INVALIDO"]);
+});
+
+// ── Casos de uso de las diapositivas ─────────────────────────────
+
+/** Valida y aplica las reglas, como procesarTransaccion pero sin Mongo. */
+const procesarEnMemoria = (v, datos) => aplicarReglas(validarEntrada(datos), v, 1);
+const resultado = (r) => (r.detectadas.some((a) => a.tipo === "POSIBLE_FRAUDE") ? "ANOMALÍA" : "NORMAL");
+
+test("caso 1: b@b.com a las 10:00:01, 10:00:02 y 10:00:03 → ANOMALÍA", () => {
+  const v = new VentanaDeslizante(3);
+  const r = ["10:00:01", "10:00:02", "10:00:03"].map((h) =>
+    procesarEnMemoria(v, delDocente({ user: "b@b.com", date: `2026-09-23T${h}.000` }))
+  );
+  assert.deepEqual(r.map(resultado), ["NORMAL", "NORMAL", "ANOMALÍA"]);
+  assert.equal(r[2].detectadas[0].cantidad_transacciones, 3);
+});
+
+test("caso 2: c@c.com a las 10:00:01, 10:00:10 y 10:01:20 → NORMAL", () => {
+  const v = new VentanaDeslizante(3);
+  const r = ["10:00:01", "10:00:10", "10:01:20"].map((h) =>
+    procesarEnMemoria(v, delDocente({ user: "c@c.com", date: `2026-09-23T${h}.000` }))
+  );
+  assert.deepEqual(r.map(resultado), ["NORMAL", "NORMAL", "NORMAL"]);
+  assert.ok(r.every((x) => x.estado === "procesada"));
+});
+
+test("caso 3: tres usuarios distintos en 3 segundos no se mezclan → NORMAL", () => {
+  const v = new VentanaDeslizante(3);
+  const r = [
+    ["d@d.com", "10:00:01"],
+    ["e@e.com", "10:00:02"],
+    ["f@f.com", "10:00:03"],
+  ].map(([user, h]) => procesarEnMemoria(v, delDocente({ user, date: `2026-09-23T${h}.000` })));
+  assert.deepEqual(r.map(resultado), ["NORMAL", "NORMAL", "NORMAL"]);
+  assert.equal(v.contarEnVentana("d@d.com"), 1);
+});
+
+test("la ventana usa el date de la transacción, no el orden de llegada", () => {
+  const v = new VentanaDeslizante(3);
+  // Llegan desordenadas, pero las tres ocurrieron dentro de 3 s.
+  const r = ["10:00:03", "10:00:01", "10:00:02"].map((h) =>
+    procesarEnMemoria(v, delDocente({ user: "g@g.com", date: `2026-09-23T${h}.000` }))
+  );
+  assert.equal(resultado(r[2]), "ANOMALÍA");
+  // Y si llegan seguidas pero sus fechas están separadas, no es ráfaga.
+  const v2 = new VentanaDeslizante(3);
+  const r2 = ["10:00:00", "10:05:00", "10:10:00"].map((h) =>
+    procesarEnMemoria(v2, delDocente({ user: "h@h.com", date: `2026-09-23T${h}.000` }))
+  );
+  assert.ok(r2.every((x) => resultado(x) === "NORMAL"));
 });
 
 test("varias reglas a la vez: hash inválido + ráfaga → rechazada con ambas anomalías", () => {
