@@ -59,6 +59,7 @@ FarmaciaDobleA/
 ├── frontend/
 │   └── src/
 │       ├── rutas.js       ÚNICA lista de páginas, menú y roles
+│       ├── index.css      estructura de la interfaz · tema.css: apariencia (Inter, colores, sombras)
 │       ├── api/           cliente.js (axios), operacion.js e inteligencia.js
 │       ├── auth/          AuthContext (sesión y token)
 │       ├── components/    Layout (menú), ComoFunciona, RutaProtegida, Tarjeta, GrafoSVG

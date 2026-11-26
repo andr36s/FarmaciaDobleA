@@ -19,50 +19,50 @@ export const PERSONAL = ["admin", "empleado"];
 export const SOLO_ADMIN = ["admin"];
 
 // Secciones del menú, en orden: las áreas de la farmacia. Cada una tiene un
-// icono, un color (clase .area-<id> en index.css) y una frase para Inicio.
+// ícono (nombre de components/Icono.jsx), un color (clase .area-<id> en index.css) y una frase para Inicio.
 export const SECCIONES = [
-  { id: "general", titulo: "General", icono: "🏠" },
-  { id: "ventas", titulo: "Ventas", icono: "🛒", descripcion: "Pedidos por tienda, web, app, teléfono o domicilio; facturas con IVA y pagos con comprobante." },
-  { id: "domicilios", titulo: "Domicilios", icono: "🛵", descripcion: "Cola de pedidos por atender, ruta más corta a cada comuna y gasolina de la moto." },
-  { id: "analisis", titulo: "Análisis", icono: "📈", descripcion: "Demanda de los próximos días, perfiles de clientes y empleados, y consultas sobre los datos." },
-  { id: "seguridad", titulo: "Seguridad", icono: "🛡️", descripcion: "Cada pago se revisa: firma, ráfagas, horarios y un modelo de IA que detecta fraude." },
-  { id: "administracion", titulo: "Administración", icono: "⚙️", descripcion: "Usuarios y permisos, y limpieza de los datos mal escritos o duplicados." },
+  { id: "general", titulo: "General", icono: "inicio" },
+  { id: "ventas", titulo: "Ventas", icono: "ventas", descripcion: "Pedidos por tienda, web, app, teléfono o domicilio; facturas con IVA y pagos con comprobante." },
+  { id: "domicilios", titulo: "Domicilios", icono: "domicilios", descripcion: "Cola de pedidos por atender, ruta más corta a cada comuna y gasolina de la moto." },
+  { id: "analisis", titulo: "Análisis", icono: "analisis", descripcion: "Demanda de los próximos días, perfiles de clientes y empleados, y consultas sobre los datos." },
+  { id: "seguridad", titulo: "Seguridad", icono: "seguridad", descripcion: "Cada pago se revisa: firma, ráfagas, horarios y un modelo de IA que detecta fraude." },
+  { id: "administracion", titulo: "Administración", icono: "administracion", descripcion: "Usuarios y permisos, y limpieza de los datos mal escritos o duplicados." },
 ];
 
 // dueno: quién la implementa (A = Gómez, B = Solorzano, "hecha" = ya existía).
 export const RUTAS = [
   // General
-  { path: "/", etiqueta: "Inicio", icono: "🏠", roles: TODOS, seccion: "general", componente: Inicio, dueno: "hecha" },
-  { path: "/panel", etiqueta: "Panel", icono: "🧭", roles: PERSONAL, seccion: "general", componente: lazy(() => import("./pages/Panel.jsx")), dueno: "B" },
+  { path: "/", etiqueta: "Inicio", icono: "inicio", roles: TODOS, seccion: "general", componente: Inicio, dueno: "hecha" },
+  { path: "/panel", etiqueta: "Panel", icono: "panel", roles: PERSONAL, seccion: "general", componente: lazy(() => import("./pages/Panel.jsx")), dueno: "B" },
 
   // Ventas
-  { path: "/pedidos", etiqueta: "Pedidos", icono: "📋", roles: TODOS, seccion: "ventas", componente: Pedidos, dueno: "hecha" },
-  { path: "/catalogo", etiqueta: "Catálogo", icono: "💊", roles: TODOS, seccion: "ventas", componente: lazy(() => import("./pages/operacion/Catalogo.jsx")), dueno: "A" },
-  { path: "/facturas", etiqueta: "Facturas", icono: "🧾", roles: TODOS, seccion: "ventas", componente: lazy(() => import("./pages/operacion/Facturas.jsx")), dueno: "A" },
-  { path: "/pagos", etiqueta: "Pagos", icono: "💵", roles: TODOS, seccion: "ventas", componente: lazy(() => import("./pages/operacion/Pagos.jsx")), dueno: "A" },
+  { path: "/pedidos", etiqueta: "Pedidos", icono: "pedidos", roles: TODOS, seccion: "ventas", componente: Pedidos, dueno: "hecha" },
+  { path: "/catalogo", etiqueta: "Catálogo", icono: "catalogo", roles: TODOS, seccion: "ventas", componente: lazy(() => import("./pages/operacion/Catalogo.jsx")), dueno: "A" },
+  { path: "/facturas", etiqueta: "Facturas", icono: "facturas", roles: TODOS, seccion: "ventas", componente: lazy(() => import("./pages/operacion/Facturas.jsx")), dueno: "A" },
+  { path: "/pagos", etiqueta: "Pagos", icono: "pagos", roles: TODOS, seccion: "ventas", componente: lazy(() => import("./pages/operacion/Pagos.jsx")), dueno: "A" },
 
   // Domicilios (cola, pila y Dijkstra)
-  { path: "/despacho", etiqueta: "Despacho", icono: "🛵", roles: PERSONAL, seccion: "domicilios", componente: Despacho, dueno: "hecha", destacado: true },
-  { path: "/mapa", etiqueta: "Mapa de rutas", icono: "🗺️", roles: PERSONAL, seccion: "domicilios", componente: Mapa, dueno: "hecha" },
+  { path: "/despacho", etiqueta: "Despacho", icono: "despacho", roles: PERSONAL, seccion: "domicilios", componente: Despacho, dueno: "hecha", destacado: true },
+  { path: "/mapa", etiqueta: "Mapa de rutas", icono: "mapa", roles: PERSONAL, seccion: "domicilios", componente: Mapa, dueno: "hecha" },
 
   // Análisis: demanda, perfiles, algoritmos y complejidad
-  { path: "/prediccion", etiqueta: "Demanda", icono: "📈", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Prediccion.jsx")), dueno: "hecha" },
-  { path: "/perfiles", etiqueta: "Perfiles", icono: "🧮", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Perfiles.jsx")), dueno: "B" },
-  { path: "/algoritmos", etiqueta: "Consultas de datos", icono: "🔎", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/AlgoritmosDatos.jsx")), dueno: "A" },
-  { path: "/benchmark", etiqueta: "Rendimiento", icono: "⏱️", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Benchmark.jsx")), dueno: "B" },
-  { path: "/analisis", etiqueta: "Complejidad", icono: "📊", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Analisis.jsx")), dueno: "hecha" },
-  { path: "/fidelizacion", etiqueta: "Fidelización", icono: "🎁", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Fidelizacion.jsx")), dueno: "hecha" },
+  { path: "/prediccion", etiqueta: "Demanda", icono: "demanda", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Prediccion.jsx")), dueno: "hecha" },
+  { path: "/perfiles", etiqueta: "Perfiles", icono: "perfiles", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Perfiles.jsx")), dueno: "B" },
+  { path: "/algoritmos", etiqueta: "Consultas de datos", icono: "consultas", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/AlgoritmosDatos.jsx")), dueno: "A" },
+  { path: "/benchmark", etiqueta: "Rendimiento", icono: "rendimiento", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Benchmark.jsx")), dueno: "B" },
+  { path: "/analisis", etiqueta: "Complejidad", icono: "complejidad", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Analisis.jsx")), dueno: "hecha" },
+  { path: "/fidelizacion", etiqueta: "Fidelización", icono: "fidelizacion", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Fidelizacion.jsx")), dueno: "hecha" },
 
   // Seguridad: fraude, alertas e integridad
-  { path: "/transacciones", etiqueta: "Transacciones", icono: "💳", roles: PERSONAL, seccion: "seguridad", componente: Transacciones, dueno: "hecha" },
-  { path: "/modelo-ia", etiqueta: "Detección de fraude", icono: "🧠", roles: PERSONAL, seccion: "seguridad", componente: lazy(() => import("./pages/ModeloIA.jsx")), dueno: "B" },
-  { path: "/seguridad", etiqueta: "Alertas", icono: "🚨", roles: PERSONAL, seccion: "seguridad", componente: lazy(() => import("./pages/Seguridad.jsx")), dueno: "hecha" },
-  { path: "/integridad", etiqueta: "Integridad", icono: "🔗", roles: SOLO_ADMIN, seccion: "seguridad", componente: lazy(() => import("./pages/Integridad.jsx")), dueno: "A" },
+  { path: "/transacciones", etiqueta: "Transacciones", icono: "transacciones", roles: PERSONAL, seccion: "seguridad", componente: Transacciones, dueno: "hecha" },
+  { path: "/modelo-ia", etiqueta: "Detección de fraude", icono: "fraude", roles: PERSONAL, seccion: "seguridad", componente: lazy(() => import("./pages/ModeloIA.jsx")), dueno: "B" },
+  { path: "/seguridad", etiqueta: "Alertas", icono: "alertas", roles: PERSONAL, seccion: "seguridad", componente: lazy(() => import("./pages/Seguridad.jsx")), dueno: "hecha" },
+  { path: "/integridad", etiqueta: "Integridad", icono: "integridad", roles: SOLO_ADMIN, seccion: "seguridad", componente: lazy(() => import("./pages/Integridad.jsx")), dueno: "A" },
 
   // Administración
-  { path: "/usuarios", etiqueta: "Usuarios", icono: "👥", roles: PERSONAL, seccion: "administracion", componente: lazy(() => import("./pages/operacion/Usuarios.jsx")), dueno: "A" },
-  { path: "/calidad", etiqueta: "Calidad de datos", icono: "🧹", roles: PERSONAL, seccion: "administracion", componente: lazy(() => import("./pages/Calidad.jsx")), dueno: "B" },
-  { path: "/guia", etiqueta: "Guía de presentación", icono: "🎤", roles: PERSONAL, seccion: "administracion", componente: lazy(() => import("./pages/GuiaDemo.jsx")), dueno: "A" },
+  { path: "/usuarios", etiqueta: "Usuarios", icono: "usuarios", roles: PERSONAL, seccion: "administracion", componente: lazy(() => import("./pages/operacion/Usuarios.jsx")), dueno: "A" },
+  { path: "/calidad", etiqueta: "Calidad de datos", icono: "calidad", roles: PERSONAL, seccion: "administracion", componente: lazy(() => import("./pages/Calidad.jsx")), dueno: "B" },
+  { path: "/guia", etiqueta: "Guía de presentación", icono: "guia", roles: PERSONAL, seccion: "administracion", componente: lazy(() => import("./pages/GuiaDemo.jsx")), dueno: "A" },
 ];
 
 // Fuera del Layout y sin sesión.

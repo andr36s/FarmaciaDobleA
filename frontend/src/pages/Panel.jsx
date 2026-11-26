@@ -45,10 +45,10 @@ export default function Panel() {
       </header>
 
       <div className="grid-tarjetas grid-5">
-        <Tarjeta titulo="Ventas de hoy" valor={pesos(ventas.hoy.valor)} detalle={`${entero(ventas.hoy.pedidos)} pedidos`} icono="💵" />
-        <Tarjeta titulo="Últimos 7 días" valor={pesos(ventas.semana.valor)} detalle={`${entero(ventas.semana.pedidos)} pedidos`} icono="📅" color="azul" />
-        <Tarjeta titulo="Alertas abiertas" valor={entero(alertas.abiertas)} detalle={`+ ${alertas.perfiles} de perfiles`} icono="🚨" color="rojo" />
-        <Tarjeta titulo="En cola" valor={entero(despacho.enCola)} detalle={`${entero(despacho.entregas)} entregas · ${km(despacho.kmAcumulados)}`} icono="🛵" color="ambar" />
+        <Tarjeta titulo="Ventas de hoy" valor={pesos(ventas.hoy.valor)} detalle={`${entero(ventas.hoy.pedidos)} pedidos`} />
+        <Tarjeta titulo="Últimos 7 días" valor={pesos(ventas.semana.valor)} detalle={`${entero(ventas.semana.pedidos)} pedidos`} color="azul" />
+        <Tarjeta titulo="Alertas abiertas" valor={entero(alertas.abiertas)} detalle={`+ ${alertas.perfiles} de perfiles`} color="rojo" />
+        <Tarjeta titulo="En cola" valor={entero(despacho.enCola)} detalle={`${entero(despacho.entregas)} entregas · ${km(despacho.kmAcumulados)}`} color="ambar" />
       </div>
 
       <div className="graficas-dos">

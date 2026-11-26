@@ -9,6 +9,7 @@ import { useId, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { explicacionDe } from "../utils/explicaciones.js";
 import { RUTAS, SECCIONES } from "../rutas.js";
+import Icono from "./Icono.jsx";
 
 const CLAVE = "fda_explicacion_abierta";
 
@@ -46,7 +47,7 @@ export default function ComoFunciona() {
       <div className="cf-fila">
         <p className="cf-miga">
           <span>
-            {area.icono} {area.titulo}
+            <Icono nombre={area.icono} tamano={15} /> {area.titulo}
           </span>
           <span aria-hidden="true">›</span>
           <strong>{pagina?.etiqueta}</strong>

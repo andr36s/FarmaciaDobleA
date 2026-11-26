@@ -279,8 +279,8 @@ function FormularioPedido({ esPersonal, clientes, productos, comunas, alCrear })
         </select>
       </label>
       )}
-      {cliente && <p className="texto-suave">📍 Se entregará en {comunas[cliente.comuna] ?? cliente.comuna}</p>}
-      {!esPersonal && <p className="texto-suave">📍 Se entregará en la dirección de tu cuenta.</p>}
+      {cliente && <p className="texto-suave">Se entregará en {comunas[cliente.comuna] ?? cliente.comuna}</p>}
+      {!esPersonal && <p className="texto-suave">Se entregará en la dirección de tu cuenta.</p>}
 
       <span className="etiqueta-campo">Productos</span>
       {items.map((it, i) => (

@@ -221,7 +221,7 @@ export default function Fidelizacion() {
                           <td>{f.semana}</td>
                           <td className="derecha">{entero(f.termino)}</td>
                           <td className="derecha">{entero(f.acumulado)}</td>
-                          <td>{meta ? `🎁 ${meta.descuento} % (llega a ${meta.limite})` : ""}</td>
+                          <td>{meta ? `${meta.descuento} % (llega a ${meta.limite})` : ""}</td>
                         </tr>
                       );
                     })}

@@ -69,7 +69,7 @@ export default function Catalogo() {
 
       {aviso && <div className={`aviso aviso-${aviso.tipo}`}>{aviso.texto}</div>}
       {esPersonal && bajos > 0 && (
-        <div className="aviso aviso-info">⚠️ {bajos} productos están en su stock mínimo o por debajo.</div>
+        <div className="aviso aviso-info">{bajos} productos están en su stock mínimo o por debajo.</div>
       )}
 
       <div className="pedidos-grid">

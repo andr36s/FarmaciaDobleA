@@ -83,15 +83,14 @@ export default function Prediccion() {
       <Encabezado />
 
       <div className="grid-tarjetas">
-        <Tarjeta titulo="Ecuación" valor={ecuacion} detalle="x = día (0 = hace 29 días, 29 = hoy)" icono="📐" />
-        <Tarjeta titulo="R² (ajuste)" valor={`${decimal(r2 * 100, 1)} %`} detalle="variación explicada por la recta" icono="🎯" color="azul" />
-        <Tarjeta titulo="Tendencia" valor={`${m >= 0 ? "+" : ""}${decimal(m)} / día`} detalle="pedidos más cada día" icono="📈" color="verde-oscuro" />
+        <Tarjeta titulo="Ecuación" valor={ecuacion} detalle="x = día (0 = hace 29 días, 29 = hoy)" />
+        <Tarjeta titulo="R² (ajuste)" valor={`${decimal(r2 * 100, 1)} %`} detalle="variación explicada por la recta" color="azul" />
+        <Tarjeta titulo="Tendencia" valor={`${m >= 0 ? "+" : ""}${decimal(m)} / día`} detalle="pedidos más cada día" color="verde-oscuro" />
         {ultimaPrediccion && (
           <Tarjeta
             titulo={`Dentro de ${ultimaPrediccion.dias} días`}
             valor={`≈ ${Math.round(ultimaPrediccion.pedidosEstimados)} pedidos`}
             detalle={fechaLarga(ultimaPrediccion.fecha)}
-            icono="🔮"
             color="ambar"
           />
         )}
@@ -272,7 +271,7 @@ function ComparacionSimpleStatistics({ manual, ss }) {
       <div className="panel-cabecera">
         <h2>Demanda con Simple Statistics</h2>
         <span className={ss.comparacion.coinciden ? "insignia insignia-procesada" : "insignia insignia-rechazada"}>
-          {ss.comparacion.coinciden ? "✔ Coincide con la versión a mano" : "✘ No coincide"}
+          {ss.comparacion.coinciden ? "✓ Coincide con la versión a mano" : "✗ No coincide"}
         </span>
       </div>
       <p className="texto-suave">

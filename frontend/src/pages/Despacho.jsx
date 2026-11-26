@@ -127,10 +127,10 @@ export default function Despacho() {
       <Encabezado sede={grafo.nodos.find((n) => n.id === grafo.sede)?.nombre} />
 
       <div className="grid-tarjetas">
-        <Tarjeta titulo="Pedidos en cola" valor={estado.tamanoCola} detalle="pendientes por despachar" icono="📦" />
-        <Tarjeta titulo="Km acumulados" valor={km(estado.kmAcumulados)} detalle={`${estado.entregas} entregas (ida y vuelta)`} icono="🛣️" color="azul" />
-        <Tarjeta titulo="Gasolina" valor={litros(estado.litrosTotales)} detalle={config ? `moto a ${config.rendimientoKmL} km/L` : ""} icono="⛽" color="ambar" />
-        <Tarjeta titulo="Costo combustible" valor={pesos(estado.costoTotal)} detalle={config ? `${pesos(config.precioLitroCOP)} por litro` : ""} icono="💰" color="verde-oscuro" />
+        <Tarjeta titulo="Pedidos en cola" valor={estado.tamanoCola} detalle="pendientes por despachar" />
+        <Tarjeta titulo="Km acumulados" valor={km(estado.kmAcumulados)} detalle={`${estado.entregas} entregas (ida y vuelta)`} color="azul" />
+        <Tarjeta titulo="Gasolina" valor={litros(estado.litrosTotales)} detalle={config ? `moto a ${config.rendimientoKmL} km/L` : ""} color="ambar" />
+        <Tarjeta titulo="Costo combustible" valor={pesos(estado.costoTotal)} detalle={config ? `${pesos(config.precioLitroCOP)} por litro` : ""} color="verde-oscuro" />
       </div>
 
       {/* ── Controles ── */}
@@ -159,7 +159,7 @@ export default function Despacho() {
           <span className="texto-suave">El primero que llega es el primero en salir · encolar y desencolar O(1)</span>
         </div>
         {colaVacia ? (
-          <p className="vacio">🎉 No hay pedidos pendientes. La cola está vacía.</p>
+          <p className="vacio">No hay pedidos pendientes. La cola está vacía.</p>
         ) : (
           <div className="cola">
             <div className="cola-extremo">
@@ -182,7 +182,7 @@ export default function Despacho() {
                     </span>
                     <strong className="pedido-codigo">#{p.codigo}</strong>
                     <span className="pedido-cliente" title={p.cliente}>{p.cliente}</span>
-                    <span className="pedido-comuna">📍 {p.comuna}</span>
+                    <span className="pedido-comuna">{p.comuna}</span>
                     <span className="pedido-total">{pesos(p.total)} · {p.items} ítem{p.items > 1 ? "s" : ""}</span>
                   </li>
                 );

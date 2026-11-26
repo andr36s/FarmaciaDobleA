@@ -71,15 +71,14 @@ export default function Calidad() {
       {reporte && (
         <>
           <div className="grid-tarjetas grid-5">
-            <Tarjeta titulo="Registros revisados" valor={entero(total)} icono="🔎" />
-            <Tarjeta titulo="Válidos" valor={entero(suma("validos"))} detalle={`${((suma("validos") / Math.max(total, 1)) * 100).toFixed(1)} %`} icono="✅" />
+            <Tarjeta titulo="Registros revisados" valor={entero(total)} />
+            <Tarjeta titulo="Válidos" valor={entero(suma("validos"))} detalle={`${((suma("validos") / Math.max(total, 1)) * 100).toFixed(1)} %`} />
             <Tarjeta
               titulo={limpieza ? "Corregidos ahora" : "Corregibles"}
               valor={entero(suma("corregidos"))}
-              icono="🧹"
               color="azul"
             />
-            <Tarjeta titulo="Rechazados" valor={entero(suma("rechazados"))} detalle="revisión manual" icono="⛔" color="rojo" />
+            <Tarjeta titulo="Rechazados" valor={entero(suma("rechazados"))} detalle="revisión manual" color="rojo" />
           </div>
 
           <div className="graficas-dos">

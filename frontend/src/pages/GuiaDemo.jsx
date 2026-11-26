@@ -9,6 +9,7 @@ import { CRITERIOS, criterio, REQUISITOS_DOCENTE } from "../utils/criterios.js";
 import { ACTIVIDADES } from "../utils/actividades.js";
 import { RUTAS } from "../rutas.js";
 import { useAuth } from "../auth/AuthContext.jsx";
+import Icono from "../components/Icono.jsx";
 
 const TECNOLOGIAS = [
   "JavaScript", "Node.js", "Express", "MongoDB", "React", "Vite", "Recharts",
@@ -80,7 +81,7 @@ export default function GuiaDemo() {
     const p = RUTAS.find((r) => r.path === ruta && tieneRol(...r.roles));
     return p ? (
       <Link key={ruta} to={ruta} className="chip-pagina">
-        {p.icono} {p.etiqueta}
+        <Icono nombre={p.icono} tamano={15} /> {p.etiqueta}
       </Link>
     ) : null;
   };
@@ -115,7 +116,7 @@ export default function GuiaDemo() {
           {CRITERIOS.map((c) => (
             <article key={c.id} className={`actividad-tarjeta crit-${c.id}`}>
               <div className="actividad-cabecera">
-                <span className="actividad-icono" aria-hidden="true">{c.icono}</span>
+                <span className="actividad-icono"><Icono nombre={c.icono} tamano={22} /></span>
                 <div>
                   <span className="actividad-numero">{c.peso} % de la nota</span>
                   <h2>{c.nombre}</h2>
@@ -147,7 +148,7 @@ export default function GuiaDemo() {
               <div>
                 <h3>{p.titulo}</h3>
                 <p>
-                  {c.icono} {c.nombre} · {c.peso} % · ~{p.minutos} min
+                  <Icono nombre={c.icono} tamano={14} /> {c.nombre} · {c.peso} % · ~{p.minutos} min
                 </p>
                 <ul>
                   {p.hacer.map((h) => (
@@ -212,7 +213,7 @@ export default function GuiaDemo() {
           {Object.values(ACTIVIDADES).map((a) => (
             <article key={a.numero} className={`actividad-tarjeta act-${a.numero}`}>
               <div className="actividad-cabecera">
-                <span className="actividad-icono" aria-hidden="true">{a.icono}</span>
+                <span className="actividad-icono"><Icono nombre={a.icono} tamano={22} /></span>
                 <div>
                   <span className="actividad-numero">Actividad {a.numero}</span>
                   <h2>{a.nombre}</h2>
@@ -225,7 +226,7 @@ export default function GuiaDemo() {
                   <ul>
                     {p.requisitos.map((req) => (
                       <li key={req}>
-                        <span aria-hidden="true">✅</span> {req}
+                        <Icono nombre="check" tamano={14} className="icono-ok" /> {req}
                       </li>
                     ))}
                   </ul>

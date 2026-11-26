@@ -31,7 +31,7 @@ export default function Pagos() {
     setAviso(null);
     try {
       const r = await registrarPago(datos);
-      const fraude = r.anomalias.length ? ` ⚠️ Detección de fraude: ${r.anomalias.join(", ")}` : "";
+      const fraude = r.anomalias.length ? ` Detección de fraude: ${r.anomalias.join(", ")}` : "";
       setAviso({
         tipo: r.anomalias.length ? "info" : "exito",
         texto: `Pago #${r.pago.numero} por ${pesos(r.pago.valor)} (transacción ${r.transaccion.idTxn}, ${r.transaccion.estado}). Saldo: ${pesos(r.saldoPendiente)}.${fraude}`,

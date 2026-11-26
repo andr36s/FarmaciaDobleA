@@ -23,6 +23,7 @@ import { obtenerEstadisticasTxn, obtenerAnomalias, cambiarEstadoAnomalia } from 
 import { pesos, entero, fechaCorta } from "../utils/formato.js";
 import { SERIES, REJILLA, ejeProps, tooltipProps, leyendaProps } from "../utils/graficas.js";
 import { ESTADOS_ANOMALIA, TIPOS_ANOMALIA, explicarAnomalia } from "../utils/fraude.js";
+import Icono from "../components/Icono.jsx";
 
 // Colores de la paleta validada de graficas.js.
 const COLOR_ANOMALIAS = SERIES.lineal; // ámbar = alerta
@@ -135,34 +136,29 @@ function Metricas({ datos }) {
         titulo="Transacciones"
         valor={entero(totales.transacciones)}
         detalle={`${pesos(totales.valorTotal)} procesados`}
-        icono="💳"
       />
       <Tarjeta
         titulo="Anomalías"
         valor={entero(anomalias.total)}
         detalle={`${entero(anomalias.porEstado.abierta ?? 0)} abiertas`}
-        icono="🚨"
         color="rojo"
       />
       <Tarjeta
         titulo="% con anomalía"
         valor={`${entero(porcentajeSospechosas)} %`}
         detalle={`${entero(anomalias.transaccionesConAnomalia)} de ${entero(totales.transacciones)} transacciones`}
-        icono="📊"
         color="ambar"
       />
       <Tarjeta
         titulo="Usuarios afectados"
         valor={entero(anomalias.usuariosAfectados)}
         detalle={`de ${entero(datos.usuariosActivos.total)} usuarios activos`}
-        icono="👤"
         color="azul"
       />
       <Tarjeta
         titulo="Valor sospechoso"
         valor={pesos(totales.valorSospechoso)}
         detalle="suma de sospechosas y rechazadas"
-        icono="💰"
         color="verde-oscuro"
       />
     </div>
@@ -416,7 +412,7 @@ function TablaAnomalias({ rango }) {
                   return (
                     <tr key={a._id} className={a.estado !== "abierta" ? "fila-atenuada" : ""}>
                       <td title={explicarAnomalia(a)}>
-                        {t.icono} {t.texto}
+                        <Icono nombre={t.icono} tamano={14} /> {t.texto}
                       </td>
                       <td><span className={`insignia nivel-${a.nivel}`}>{a.nivel}</span></td>
                       <td>{a.usuario}</td>

@@ -17,9 +17,9 @@ export const ESTADOS_ANOMALIA = [
 ];
 
 export const TIPOS_ANOMALIA = {
-  HASH_INVALIDO: { texto: "Hash inválido", icono: "🔏" },
-  POSIBLE_FRAUDE: { texto: "Posible fraude", icono: "⚡" },
-  LIMITE_HORARIO: { texto: "Límite horario", icono: "🕒" },
+  HASH_INVALIDO: { texto: "Hash inválido", icono: "xCirculo" },
+  POSIBLE_FRAUDE: { texto: "Posible fraude", icono: "rayo" },
+  LIMITE_HORARIO: { texto: "Límite horario", icono: "alerta" },
 };
 
 /** Explicación en lenguaje sencillo de por qué se generó una anomalía. */

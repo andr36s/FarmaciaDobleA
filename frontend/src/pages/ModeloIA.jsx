@@ -91,10 +91,10 @@ export default function ModeloIA() {
       {m && (
         <>
           <div className="grid-tarjetas grid-5">
-            <Tarjeta titulo="Accuracy" valor={pct(m.accuracy)} detalle="aciertos / total" icono="🎯" />
-            <Tarjeta titulo="Precision" valor={pct(m.precision)} detalle="de las alarmas, cuántas eran fraude" icono="🔔" color="azul" />
-            <Tarjeta titulo="Recall" valor={pct(m.recall)} detalle="de los fraudes, cuántos detecta" icono="🕵️" color="ambar" />
-            <Tarjeta titulo="F1" valor={pct(m.f1)} detalle="equilibrio entre ambas" icono="⚖️" color="verde-oscuro" />
+            <Tarjeta titulo="Accuracy" valor={pct(m.accuracy)} detalle="aciertos / total" />
+            <Tarjeta titulo="Precision" valor={pct(m.precision)} detalle="de las alarmas, cuántas eran fraude" color="azul" />
+            <Tarjeta titulo="Recall" valor={pct(m.recall)} detalle="de los fraudes, cuántos detecta" color="ambar" />
+            <Tarjeta titulo="F1" valor={pct(m.f1)} detalle="equilibrio entre ambas" color="verde-oscuro" />
           </div>
 
           <div className="graficas-dos">

@@ -5,6 +5,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import "./index.css";
+import "./tema.css"; // apariencia final: va después de index.css para poder sobreescribirla
 import App from "./App.jsx";
 import { AuthProvider } from "./auth/AuthContext.jsx";
 

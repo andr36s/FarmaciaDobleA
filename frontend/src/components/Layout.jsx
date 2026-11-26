@@ -8,6 +8,7 @@ import { obtenerSalud } from "../api/cliente.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { RUTAS, SECCIONES } from "../rutas.js";
 import ComoFunciona from "./ComoFunciona.jsx";
+import Icono from "./Icono.jsx";
 
 const INTERVALO_SALUD_MS = 15000;
 
@@ -69,7 +70,7 @@ export default function Layout() {
                     `menu-enlace${isActive ? " activo" : ""}${e.destacado ? " destacado" : ""}`
                   }
                 >
-                  <span className="menu-icono" aria-hidden="true">{e.icono}</span>
+                  <Icono nombre={e.icono} className="menu-icono" />
                   <span>{e.etiqueta}</span>
                 </NavLink>
               ))}

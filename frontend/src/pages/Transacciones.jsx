@@ -11,6 +11,7 @@ import {
   obtenerEstadisticasTxn,
 } from "../api/cliente.js";
 import { pesos, entero, fechaCorta, hora } from "../utils/formato.js";
+import Icono from "../components/Icono.jsx";
 import {
   METODOS_PAGO,
   ESTADOS_TXN,
@@ -55,27 +56,23 @@ export default function Transacciones() {
             titulo="Transacciones"
             valor={entero(resumen.totales.transacciones)}
             detalle={`${pesos(resumen.totales.valorTotal)} en total`}
-            icono="💳"
           />
           <Tarjeta
             titulo="Procesadas"
             valor={entero(porEstado.procesada)}
             detalle="sin anomalías"
-            icono="✅"
             color="verde-oscuro"
           />
           <Tarjeta
             titulo="Sospechosas"
             valor={entero(porEstado.sospechosa)}
             detalle="ráfaga o límite horario"
-            icono="⚠️"
             color="ambar"
           />
           <Tarjeta
             titulo="Rechazadas"
             valor={entero(porEstado.rechazada)}
             detalle="hash inválido"
-            icono="⛔"
             color="rojo"
           />
         </div>
@@ -197,7 +194,7 @@ function FormularioTransaccion({ usuarios, alEnviar }) {
 
       <div className="formulario-pie">
         <button type="button" className="boton boton-ambar" onClick={simularRafaga} disabled={!valido || enviando}>
-          ⚡ Simular ráfaga ×3
+          Simular ráfaga ×3
         </button>
         <button className="boton boton-primario" disabled={!valido || enviando}>
           {enviando ? "Enviando…" : "Enviar transacción"}
@@ -219,7 +216,7 @@ function ResultadoTransaccion({ ultima, rafaga, alterada }) {
     <div className={`resultado-txn resultado-${estado}`}>
       <div className="resultado-titulo">
         <span className="resultado-icono" aria-hidden="true">
-          {normal ? "✅" : estado === "rechazada" ? "⛔" : "⚠️"}
+          <Icono nombre={normal ? "checkCirculo" : estado === "rechazada" ? "xCirculo" : "alerta"} tamano={30} />
         </span>
         <div>
           <strong>
@@ -253,7 +250,7 @@ function ResultadoTransaccion({ ultima, rafaga, alterada }) {
             <li key={a._id}>
               <span className={`insignia nivel-${a.nivel}`}>{a.nivel}</span>
               <strong>
-                {TIPOS_ANOMALIA[a.tipo].icono} {TIPOS_ANOMALIA[a.tipo].texto}
+                <Icono nombre={TIPOS_ANOMALIA[a.tipo].icono} tamano={14} /> {TIPOS_ANOMALIA[a.tipo].texto}
               </strong>
               <span className="texto-suave">{explicarAnomalia(a)}</span>
             </li>

@@ -59,20 +59,17 @@ export default function AlgoritmosDatos() {
             titulo="Suma de ventas · O(n)"
             valor={pesos(datos.sumaVentas.total)}
             detalle={`${entero(datos.sumaVentas.vigentes)} facturas vigentes (${entero(datos.sumaVentas.anuladas)} anuladas no cuentan) · ${entero(datos.sumaVentas.operaciones)} operaciones`}
-            icono="💰"
           />
           <Tarjeta
             titulo="Conteo por cliente · O(n)"
             valor={`${entero(datos.conteoPorCliente.clientes)} clientes`}
             detalle={`${entero(datos.conteoPorCliente.n)} pedidos → ${entero(datos.conteoPorCliente.operaciones)} operaciones (una por pedido)`}
-            icono="👥"
             color="azul"
           />
           <Tarjeta
             titulo="Orden por fecha · O(n log n)"
             valor={`${entero(datos.ordenPorFecha.operaciones)} comparaciones`}
             detalle={`n = ${entero(datos.ordenPorFecha.n)} · máximo teórico n·log₂ n ≈ ${entero(datos.ordenPorFecha.teorico)}`}
-            icono="📅"
             color="verde-oscuro"
           />
         </div>
@@ -181,7 +178,7 @@ function BusquedaPorId() {
         <p>
           {resultado.encontrado ? (
             <>
-              ✔ Encontrado en la posición <strong>{entero(resultado.posicion + 1)}</strong> de {entero(resultado.n)}
+              ✓ Encontrado en la posición <strong>{entero(resultado.posicion + 1)}</strong> de {entero(resultado.n)}
             </>
           ) : (
             <>✘ No existe: se revisaron los {entero(resultado.n)} documentos (peor caso)</>
@@ -304,7 +301,7 @@ function Optimizacion() {
                     <td className="derecha">{decimal(f.despues.ms)}</td>
                     <td className="derecha">{entero(f.despues.operaciones)}</td>
                     <td className="derecha"><strong>{f.aceleracion ? `${entero(f.aceleracion)}×` : "—"}</strong></td>
-                    <td>{f.iguales === null ? "—" : f.iguales ? "✔ Sí" : "✘ No"}</td>
+                    <td>{f.iguales === null ? "—" : f.iguales ? "✓ Sí" : "✗ No"}</td>
                   </tr>
                 ))}
               </tbody>

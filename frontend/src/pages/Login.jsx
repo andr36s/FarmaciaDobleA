@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { RUTAS } from "../rutas.js";
+import Icono from "../components/Icono.jsx";
 
 export default function Login() {
   const { iniciarSesion, autenticado, cargando, usuario } = useAuth();
@@ -41,6 +42,17 @@ export default function Login() {
 
   return (
     <main className="login">
+      {/* Presentación del producto (solo en pantallas anchas) */}
+      <section className="login-presentacion" aria-label="FarmaciaDobleA">
+        <span className="login-sello">Farmacia · Medellín</span>
+        <h2>Ventas, domicilios y pagos seguros en un solo lugar.</h2>
+        <ul>
+          <li><span><Icono nombre="despacho" /></span> Domicilios con la ruta más corta a cada comuna.</li>
+          <li><span><Icono nombre="integridad" /></span> Facturas y pagos que no se pueden alterar.</li>
+          <li><span><Icono nombre="fraude" /></span> Inteligencia artificial que detecta pagos fraudulentos.</li>
+        </ul>
+      </section>
+
       <form className="panel formulario login-caja" onSubmit={entrar}>
         <div className="marca login-marca">
           <span className="marca-logo" aria-hidden="true">+</span>
@@ -49,7 +61,8 @@ export default function Login() {
             <small>Domicilios · Medellín</small>
           </div>
         </div>
-        <h1>Iniciar sesión</h1>
+        <h1>Bienvenido de nuevo</h1>
+        <p className="texto-suave login-subtitulo">Ingresa con tu correo y contraseña.</p>
 
         <label className="etiqueta-campo">
           Correo
@@ -79,7 +92,7 @@ export default function Login() {
         <button className="boton boton-primario boton-grande" disabled={enviando}>
           {enviando ? "Entrando…" : "Entrar"}
         </button>
-        <p className="texto-suave">Los usuarios de demostración están en docs/CONTRATOS.md.</p>
+        <p className="login-nota">Usuarios de prueba: ver docs/CONTRATOS.md</p>
       </form>
     </main>
   );

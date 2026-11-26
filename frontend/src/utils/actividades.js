@@ -6,7 +6,7 @@
 export const ACTIVIDADES = {
   1: {
     numero: 1,
-    icono: "📊",
+    icono: "complejidad",
     nombre: "Complejidad Computacional",
     titulo: "Complejidad Computacional — Big O, búsqueda, recursión, progresión, regresión",
     descripcion:
@@ -45,7 +45,7 @@ export const ACTIVIDADES = {
   },
   2: {
     numero: 2,
-    icono: "🚚",
+    icono: "despacho",
     nombre: "Estructuras de Datos",
     titulo: "Estructuras de Datos — Pilas, Colas, Grafos, Dijkstra",
     descripcion:
@@ -84,7 +84,7 @@ export const ACTIVIDADES = {
   },
   3: {
     numero: 3,
-    icono: "🔒",
+    icono: "seguridad",
     nombre: "Técnicas de Resolución",
     titulo: "Técnicas de Resolución — Ventana Deslizante, Hash SHA-256, Detección de Fraude",
     descripcion:
