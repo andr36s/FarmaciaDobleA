@@ -8,7 +8,7 @@ Contrato: [`docs/CONTRATOS.md` §5](../docs/CONTRATOS.md).
 | `verificar_entorno.py` | Prueba de la hora 0: TensorFlow, normalización, guardar y cargar `.keras` |
 | `caracteristicas.py` | Convierte las 11 características del contrato en el vector de 22 números que recibe la red (log del monto, hora y día como seno/coseno, one-hot de método y canal) |
 | `generar_datos.py` | Dataset sintético de 20.000 transacciones (~8 % fraude): ráfagas, montos atípicos, cuenta tomada, firma inválida y casos difíciles |
-| `entrenar.py` | Red Keras (Normalization → 32 → 16 → 1), `class_weight` por el desbalance, umbral que maximiza F1 en validación; métricas en prueba; guarda `modelos/fraude.keras` y `modelos/metricas.json` |
+| `entrenar.py` | Red Keras (Normalization → GaussianNoise → 32 → 16 → 1). Aumento de datos solo en entrenamiento: sobremuestreo de fraudes (×3) + ruido gaussiano; `class_weight` por el desbalance restante, umbral que maximiza F1 en validación; métricas en prueba; guarda `modelos/fraude.keras` y `modelos/metricas.json` |
 | `servicio.py` | FastAPI en 127.0.0.1:8000: `/salud`, `/metricas`, `/predecir`, `/reentrenar` |
 
 `modelos/` y `venv/` no se suben a Git: el modelo se regenera con `python entrenar.py`.

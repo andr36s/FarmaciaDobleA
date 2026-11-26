@@ -179,7 +179,7 @@ Desde `backend/`:
 npm test
 ```
 
-Ejecuta 118 pruebas con el runner nativo de Node. Solo 6 (la integración de `transacciones.test.js`) usan MongoDB; si no está disponible, esas se omiten y el resto corre igual:
+Ejecuta 121 pruebas con el runner nativo de Node. Solo 6 (la integración de `transacciones.test.js`) usan MongoDB; si no está disponible, esas se omiten y el resto corre igual:
 
 | Archivo | Qué verifica |
 |---|---|
@@ -192,6 +192,7 @@ Ejecuta 118 pruebas con el runner nativo de Node. Solo 6 (la integración de `tr
 | `totales.test.js` | Total iterativo y recursivo (2n − 1 llamadas, sin desbordar la pila con 200.000), benchmark contra valores teóricos |
 | `progresion.test.js` | Semanas 21, 36 y 60; fórmulas cerradas contra recorrido semana a semana |
 | `regresion.test.js` | Recta perfecta, ejemplo calculado a mano, validaciones |
+| `demanda.test.js` | Demanda con Simple Statistics (`linearRegression`, `rSquared`): misma recta que la versión a mano |
 | `VentanaDeslizante.test.js` | agregar → limpiar → contar, deslizamiento, una ventana por usuario, inserción en orden |
 | `hashTransaccion.test.js` | JSON canónico, HMAC-SHA256, hash correcto contra datos alterados |
 | `transacciones.test.js` | Las tres reglas de fraude, franjas horarias e integración con MongoDB (ver [Pruebas del módulo](#pruebas-del-módulo)) |
@@ -225,7 +226,7 @@ Otros comandos:
 | GET | `/grafo/ruta/:destino` | Camino más corto desde la sede, todas las distancias y operaciones |
 | GET | `/analisis/benchmark?n=10,100,1000,10000` | Operaciones de cada algoritmo para cada n (máx. 200.000) |
 | GET | `/analisis/progresion?a1=2&d=2&limites=42,72,120` | Semanas en que se alcanza cada límite |
-| GET | `/analisis/regresion?dias=2,5,7` | Recta de regresión y predicciones |
+| GET | `/analisis/regresion?dias=2,5,7` | Recta de regresión y predicciones (a mano y con Simple Statistics, campo `simpleStatistics`) |
 | GET / PUT | `/config` | Rendimiento de la moto (km/L), precio del litro y sede |
 | GET | `/clientes`, `/productos` | Catálogos para el formulario de pedidos |
 

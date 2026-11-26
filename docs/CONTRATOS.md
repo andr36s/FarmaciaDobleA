@@ -8,6 +8,8 @@ Si un contrato tiene que cambiar, **se avisa al otro antes del commit** y se act
 > `PATCH /api/auth/yo` `{ nombre }` · `PATCH /api/pedidos/:codigo/cancelar` · `PATCH /api/productos/:codigo/stock` `{ ajuste }` ·
 > `GET /api/pagos/:numero/comprobante` · `GET /api/analisis/ranking` · `GET /api/perfiles/usuarios` · `GET /api/calidad/ultima` ·
 > `GET /api/ia/clasificadas` · `POST /api/ia/clasificar-pendientes`. El microservicio de IA expone además `POST /reentrenar`.
+> `GET /api/analisis/regresion` devuelve además `simpleStatistics: { m, b, r2, ecuacion, predicciones, comparacion: { coinciden, diferencias } }`
+> (demanda con `linearRegression` y `rSquared`, comparada con la versión a mano). `ml/metricas.json` incluye `aumento` (sobremuestreo y ruido).
 > Decisiones tomadas al implementar: un pedido de canal **tienda** queda entregado y no entra a la cola; cancelar devuelve el stock;
 > las alertas de perfiles se calculan al consultar (no se guardan como Anomalia, porque ANULACIONES_EXCESIVAS no tiene transacción).
 

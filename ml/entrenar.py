@@ -9,14 +9,22 @@ Pasos:
      reentrenar (transacciones con anomalías de las reglas = fraude).
   2. División estratificada: 70 % entrenamiento, 15 % validación, 15 % prueba
      (la misma proporción de fraudes en cada parte).
-  3. Red neuronal: Normalization → Dense(32, relu) → Dropout(0.2)
-     → Dense(16, relu) → Dense(1, sigmoid) = probabilidad de fraude.
-     Los fraudes son pocos (~8 %): class_weight les da más peso en la pérdida
-     para que la red no aprenda a decir siempre "normal".
-  4. Umbral: no se asume 0,5. Se elige el que maximiza F1 en VALIDACIÓN.
-  5. Métricas en PRUEBA (datos que la red nunca vio): accuracy, precision,
+  3. AUMENTO DE DATOS (solo en ENTRENAMIENTO, nunca en validación ni prueba,
+     para no "filtrar" copias de un ejemplo hacia los datos de evaluación):
+       a) Sobremuestreo: cada fraude de entrenamiento se repite COPIAS_FRAUDE
+          veces más, porque los fraudes son pocos (~8 %).
+       b) Ruido gaussiano: la capa GaussianNoise de Keras suma ruido N(0, σ)
+          a cada ejemplo en CADA época, así las copias nunca llegan idénticas
+          y la red aprende la tendencia, no ejemplos memorizados. Esa capa
+          solo actúa al entrenar; al predecir no agrega ruido.
+  4. Red neuronal: Normalization → GaussianNoise → Dense(32, relu)
+     → Dropout(0.2) → Dense(16, relu) → Dense(1, sigmoid) = probabilidad de
+     fraude. Además, class_weight equilibra lo que quede de desbalance para
+     que la red no aprenda a decir siempre "normal".
+  5. Umbral: no se asume 0,5. Se elige el que maximiza F1 en VALIDACIÓN.
+  6. Métricas en PRUEBA (datos que la red nunca vio): accuracy, precision,
      recall, F1 y matriz de confusión [[TN, FP], [FN, TP]].
-  6. Guarda modelos/fraude.keras y modelos/metricas.json.
+  7. Guarda modelos/fraude.keras y modelos/metricas.json.
 """
 
 import json
@@ -38,15 +46,36 @@ RUTA_MODELO = os.path.join(CARPETA_MODELOS, "fraude.keras")
 RUTA_METRICAS = os.path.join(CARPETA_MODELOS, "metricas.json")
 SEMILLA = 42
 
+# Aumento de datos (ver el paso 3 del encabezado).
+COPIAS_FRAUDE = 2  # cada fraude de entrenamiento aparece 1 + 2 = 3 veces
+RUIDO_SIGMA = 0.1  # desviación del ruido, en unidades ya normalizadas (σ = 1)
+
+
+def aumentar_fraudes(x, y, copias=COPIAS_FRAUDE, semilla=SEMILLA):
+    """Sobremuestreo de la clase minoritaria: agrega `copias` repeticiones de
+    cada fraude y baraja. Se aplica SOLO al conjunto de entrenamiento.
+    Las copias salen iguales; el ruido de GaussianNoise las vuelve distintas
+    en cada época."""
+    fraudes = x[y == 1]
+    if copias < 1 or len(fraudes) == 0:
+        return x, y
+    x_aumentado = np.concatenate([x] + [fraudes] * copias)
+    y_aumentado = np.concatenate([y, np.ones(len(fraudes) * copias, dtype=y.dtype)])
+    orden = np.random.default_rng(semilla).permutation(len(y_aumentado))
+    return x_aumentado[orden], y_aumentado[orden]
+
 
 def construir_modelo(x_entrenamiento):
     from tensorflow import keras
 
     normalizacion = keras.layers.Normalization()
-    normalizacion.adapt(x_entrenamiento)  # aprende media y varianza de cada columna
+    # Aprende media y varianza de cada columna con el entrenamiento ORIGINAL
+    # (antes del sobremuestreo), para que reflejen los datos reales.
+    normalizacion.adapt(x_entrenamiento)
     modelo = keras.Sequential([
         keras.Input(shape=(DIMENSION,)),
         normalizacion,
+        keras.layers.GaussianNoise(RUIDO_SIGMA),  # aumento de datos: solo activo al entrenar
         keras.layers.Dense(32, activation="relu"),
         keras.layers.Dropout(0.2),
         keras.layers.Dense(16, activation="relu"),
@@ -86,14 +115,19 @@ def entrenar(extra=None, epocas=30, verbose=1):
         x_resto, y_resto, test_size=0.50, stratify=y_resto, random_state=SEMILLA
     )
 
-    # Peso de cada clase inversamente proporcional a su frecuencia.
-    positivos = float(y_ent.sum())
-    pesos = {0: len(y_ent) / (2 * (len(y_ent) - positivos)), 1: len(y_ent) / (2 * positivos)}
+    modelo = construir_modelo(x_ent)  # la normalización se ajusta antes del aumento
 
-    modelo = construir_modelo(x_ent)
+    # Aumento de datos: solo sobre entrenamiento (validación y prueba quedan intactas).
+    fraudes_antes = int(y_ent.sum())
+    x_aum, y_aum = aumentar_fraudes(x_ent, y_ent)
+
+    # Peso de cada clase inversamente proporcional a su frecuencia (ya aumentada).
+    positivos = float(y_aum.sum())
+    pesos = {0: len(y_aum) / (2 * (len(y_aum) - positivos)), 1: len(y_aum) / (2 * positivos)}
+
     detener = tf.keras.callbacks.EarlyStopping(monitor="val_loss", patience=4, restore_best_weights=True)
     historia = modelo.fit(
-        x_ent, y_ent, validation_data=(x_val, y_val), epochs=epocas, batch_size=128,
+        x_aum, y_aum, validation_data=(x_val, y_val), epochs=epocas, batch_size=128,
         class_weight=pesos, callbacks=[detener], verbose=verbose,
     )
 
@@ -112,6 +146,12 @@ def entrenar(extra=None, epocas=30, verbose=1):
         "n": len(filas),
         "nPrueba": len(y_prueba),
         "ejemplosReales": len(extra or []),
+        "aumento": {
+            "fraudesEntrenamiento": fraudes_antes,
+            "fraudesTrasAumento": int(y_aum.sum()),
+            "copiasPorFraude": COPIAS_FRAUDE,
+            "ruidoSigma": RUIDO_SIGMA,
+        },
         "epocas": len(historia.history["loss"]),
         "segundos": round(time.perf_counter() - inicio, 1),
         "caracteristicas": NOMBRES,

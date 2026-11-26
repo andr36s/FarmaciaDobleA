@@ -331,7 +331,7 @@ Saca el **tope** de la pila (LIFO) y lo revierte:
 6. **Análisis:** ejecutar el benchmark, cambiar a escala logarítmica y leer la explicación con la sumatoria.
 7. **Fidelización y Predicción:** semanas 21, 36 y 60; recta de regresión y predicción a 7 días.
 8. **Seguridad (fraude):** en *Transacciones* pulsar *Simular ráfaga ×3* (la tercera sale como POSIBLE_FRAUDE) y enviar una con *Simular alteración* (HASH_INVALIDO); luego ver el tablero de *Seguridad*.
-9. Terminal: `npm test` → 118 pruebas pasan.
+9. Terminal: `npm test` → 121 pruebas pasan.
 
 ---
 
@@ -436,9 +436,21 @@ Antes de la demo: tres terminales (backend, frontend y `python servicio.py` en `
 | Ranking | `algoritmos/ranking.js` | Conteo en un `Map` O(m) y top-k con un montículo de mínimos O(p log k): la raíz es el peor del top; un producto nuevo solo entra si le gana. |
 | Perfiles | `analisis/perfilUsuario.js` | Simple Statistics: media, desviación muestral, cuartiles. IQR = Q3 − Q1; atípico si sale de [Q1 − 1,5·IQR, Q3 + 1,5·IQR] **de ese usuario**. Score 0–100 con cuatro señales saturadas. |
 | Calidad | `calidad/reglas.js`, `calidad/limpieza.js` | Cinco tipos de problema. Corregible (espacios, mayúsculas, "debito" → "Débito", teléfono con guiones) vs. rechazado (teléfono de 5 dígitos, comuna inexistente, monto 0): lo segundo necesita a una persona. Un duplicado solo se borra si nadie lo referencia. |
-| Modelo de IA | `ml/`, `ia/clienteML.js`, `ia/caracteristicas.js` | Las características se calculan con el historial **anterior** del usuario (búsqueda binaria sobre sus fechas). La red: Normalization → 32 → 16 → 1 (sigmoide = probabilidad). `class_weight` compensa que solo ~8 % son fraude. El umbral se elige maximizando F1 en validación y las métricas se reportan en prueba (datos nunca vistos). |
+| Modelo de IA | `ml/`, `ia/clienteML.js`, `ia/caracteristicas.js` | Las características se calculan con el historial **anterior** del usuario (búsqueda binaria sobre sus fechas). La red: Normalization → GaussianNoise → 32 → 16 → 1 (sigmoide = probabilidad). **Aumento de datos** solo en entrenamiento: cada fraude se repite 3 veces y la capa GaussianNoise (σ = 0,1, activa solo al entrenar) las vuelve distintas en cada época; `class_weight` equilibra el resto (solo ~8 % son fraude). El umbral se elige maximizando F1 en validación y las métricas se reportan en prueba (datos nunca vistos). |
 
 **Demo (3 min):** *Benchmark* → medir 1.000, 5.000, 20.000 y 100.000 en escala logarítmica. *Perfiles* → alerta de empleado2 (anula ~10 %) y un monto atípico con su diagrama de caja. *Calidad* → limpiar y ver cómo bajan los corregibles. *Modelo IA* → matriz de confusión, "Clasificar pendientes" y clasificar la transacción 510 (valor 250 millones).
+
+**Experimento del aumento de datos** (misma semilla, mismos 3.000 ejemplos de prueba; `ml/entrenar.py`):
+
+| Configuración | Precisión | Recall | F1 | Falsas alarmas (FP) | Fraudes no detectados (FN) |
+|---|---|---|---|---|---|
+| Sin aumento | 0,871 | 0,886 | 0,878 | 31 | 27 |
+| Solo ruido gaussiano (σ = 0,1) | 0,860 | 0,886 | 0,873 | 34 | 27 |
+| **Sobremuestreo ×3 + ruido (el modelo final)** | **0,905** | 0,852 | 0,878 | **21** | 35 |
+
+Lectura honesta: el F1 no cambia; el aumento mueve el equilibrio hacia **menos falsas alarmas** (−10) a cambio de algunos fraudes más sin detectar (+8). El sobremuestreo se aplica **solo al entrenamiento** (si se hiciera antes de dividir, copias de un mismo fraude caerían en prueba y las métricas saldrían infladas: fuga de datos). La capa `Normalization` se ajusta con el entrenamiento **original**, antes de sobremuestrear, para que la media y la varianza sean las de los datos reales.
+
+**Demanda con Simple Statistics** (`backend/src/analisis/demanda.js`): `linearRegression` + `rSquared` sobre los pedidos por día; la página *Predicción* la muestra al lado de `regresion.js` (hecha a mano) y marca si coinciden m, b y R². Pruebas: `test/demanda.test.js`.
 
 ### 11.3 Preguntas probables
 

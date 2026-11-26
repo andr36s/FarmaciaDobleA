@@ -126,7 +126,16 @@ export default function ModeloIA() {
                 <li>Ejemplos <span>{entero(m.n)} ({entero(m.ejemplosReales)} reales)</span></li>
                 <li>Épocas <span>{m.epocas}</span></li>
                 <li>Tiempo de entrenamiento <span>{m.segundos} s</span></li>
-                <li>Arquitectura <span>Normalización → 32 → 16 → 1</span></li>
+                <li>Arquitectura <span>Normalización → Ruido gaussiano → 32 → 16 → 1</span></li>
+                {m.aumento && (
+                  <li>
+                    Aumento de datos{" "}
+                    <span>
+                      fraudes {entero(m.aumento.fraudesEntrenamiento)} → {entero(m.aumento.fraudesTrasAumento)} · ruido σ ={" "}
+                      {m.aumento.ruidoSigma}
+                    </span>
+                  </li>
+                )}
               </ul>
               <details className="detalles">
                 <summary>{m.caracteristicas.length} características de entrada</summary>

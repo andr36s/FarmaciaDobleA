@@ -3,6 +3,7 @@ import Pedido from "../models/Pedido.js";
 import { benchmark, TAMANOS_POR_DEFECTO } from "../algoritmos/benchmark.js";
 import { progresion } from "../analisis/progresion.js";
 import { regresion, DIAS_FUTUROS_POR_DEFECTO } from "../analisis/regresion.js";
+import { demandaSimpleStatistics } from "../analisis/demanda.js";
 import { benchmarkTiempos, TAMANOS_TIEMPOS, N_MAXIMO_TIEMPOS } from "../algoritmos/tiempos.js";
 import { rankingProductos } from "../algoritmos/ranking.js";
 import { errorHttp } from "../utils/errorHttp.js";
@@ -70,7 +71,9 @@ router.get("/regresion", async (req, res) => {
     fecha: fechaLocalISO(new Date(desde.getTime() + x * MS_DIA)),
   }));
 
-  res.json(regresion(puntos, dias, hoy));
+  // La recta hecha a mano y, al lado, la misma recta con Simple Statistics.
+  const manual = regresion(puntos, dias, hoy);
+  res.json({ ...manual, simpleStatistics: demandaSimpleStatistics(puntos, manual.predicciones, manual) });
 });
 
 // ── Proyecto final (Solorzano, docs/CONTRATOS.md §5) ──
