@@ -19,7 +19,7 @@ const ESTILO = {
   nativo: { color: "#5d6e66", trazo: "4 4" },
 };
 const EXPLICACION = [
-  ["Burbuja / Inserción · O(n²)", "Comparan vecinos. Doblar n cuadruplica el trabajo: con n = 20.000 ya son ~200 millones de operaciones; por eso se omiten para n mayores."],
+  ["Burbuja / Inserción · O(n²)", "Comparan vecinos. Doblar n cuadruplica el trabajo: con n = 10.000 ya son ~50 millones de operaciones; por eso se omiten para n mayores."],
   ["Merge sort · O(n log n)", "Divide en mitades y mezcla. log₂ n niveles × n elementos por nivel. No depende del orden inicial."],
   ["Quick sort · O(n log n) promedio", "Parte alrededor de un pivote (mediana de tres). Peor caso O(n²) si el pivote siempre es un extremo, raro con la mediana de tres."],
   ["Conteo · O(n + k)", "No compara: cuenta cuántas veces aparece cada valor (k = 1.000 valores posibles). Gana cuando k es pequeño."],
@@ -36,7 +36,7 @@ function leerTamanos(texto) {
 }
 
 export default function Benchmark() {
-  const [texto, setTexto] = useState("1000, 5000, 20000, 100000");
+  const [texto, setTexto] = useState("1000, 5000, 10000, 100000");
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
   const [midiendo, setMidiendo] = useState(false);

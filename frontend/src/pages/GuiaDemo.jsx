@@ -30,7 +30,7 @@ const PASOS = [
   },
   {
     ruta: "/benchmark", criterio: "algoritmos", minutos: 1, titulo: "Comparar complejidades",
-    hacer: ["Medir con 1.000, 5.000 y 10.000 (más de 10.000 los O(n²) tardan varios segundos)."],
+    hacer: ["Medir con 1.000, 5.000, 10.000 y 100.000 (por encima de 10.000 los O(n²) se omiten: tardarían segundos)."],
     decir: "En escala log-log la pendiente es el exponente: burbuja ≈ 2, merge sort ≈ 1,1.",
   },
   {

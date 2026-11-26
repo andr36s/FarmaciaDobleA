@@ -2,7 +2,7 @@
 
 import app from "./app.js";
 import { conectarDB } from "./config/db.js";
-import { PORT } from "./config/parametros.js";
+import { PORT, JWT_SECRET } from "./config/parametros.js";
 import * as despacho from "./servicios/despacho.js";
 
 async function iniciar() {
@@ -29,6 +29,11 @@ async function iniciar() {
   );
   if (resumen.comunas === 0) {
     console.warn("⚠️  El grafo está vacío. Ejecuta primero: npm run seed:todo");
+  }
+
+  // Con la llave de ejemplo cualquiera que lea el repositorio podría fabricar tokens.
+  if (JWT_SECRET === "cambia_esta_llave_jwt") {
+    console.warn("⚠️  JWT_SECRET usa la llave de ejemplo. Define una propia en backend/.env");
   }
 
   app.listen(PORT, () => {

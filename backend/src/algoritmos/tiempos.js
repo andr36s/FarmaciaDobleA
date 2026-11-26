@@ -6,14 +6,15 @@
 // Cada algoritmo corre 5 veces y se reporta la MEDIANA: no le afectan una
 // corrida lenta por el recolector de basura ni una muy rápida por caché.
 // (Si un algoritmo ya gastó 1,5 s, se queda con las corridas que lleve.)
-// Los O(n²) se omiten para n > 20.000 (tardarían varios segundos cada uno).
+// Los O(n²) se omiten para n > 10.000: con 20.000 burbuja ya tarda ~8 s y,
+// mientras mide, el servidor no atiende a nadie más.
 
 import os from "node:os";
 import { ALGORITMOS_ORDENAMIENTO } from "./ordenamientos.js";
 
-export const TAMANOS_TIEMPOS = [1000, 5000, 20000];
+export const TAMANOS_TIEMPOS = [1000, 5000, 10000];
 export const N_MAXIMO_TIEMPOS = 200000;
-export const LIMITE_CUADRATICO = 20000;
+export const LIMITE_CUADRATICO = 10000;
 const CORRIDAS = 5;
 const PRESUPUESTO_MS = 1500; // tiempo máximo de repeticiones por algoritmo y n
 const RANGO_VALORES = 1000;
@@ -62,7 +63,7 @@ export function benchmarkTiempos(tamanos = TAMANOS_TIEMPOS) {
         ops = operaciones;
         if (corrida === 0 && !estaOrdenada(resultado)) throw new Error(`${alg.nombre} no ordenó la lista`);
         // Mientras mide, Node no atiende otras peticiones: un algoritmo lento
-        // (burbuja con n = 20.000 tarda ~1 s) no repite más allá de 1,5 s.
+        // (burbuja con n = 10.000 tarda ~2 s) no repite más allá de 1,5 s.
         if (tiempos.reduce((s, t) => s + t, 0) > PRESUPUESTO_MS) break;
       }
       filas.push({
