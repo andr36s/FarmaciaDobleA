@@ -175,7 +175,8 @@ Categoria { nombre: String único (normalizado), descripcion, activa: Boolean }
 Producto  + { categoriaId: ObjectId → Categoria | null, stock: Number ≥ 0 (default 0), stockMinimo: Number (default 5) }
           // "categoria" (texto) se conserva por compatibilidad con las Actividades 1–3
 
-Pedido    + { canal: "tienda" | "web" | "telefono" | "domicilio" (default "domicilio"),
+Pedido    + { hash, hashAnterior,   // cadena de pedidos
+              canal: "tienda" | "web" | "telefono" | "domicilio" (default "domicilio"),
               empleadoId: ObjectId → Usuario | null,
               creadoPor:  ObjectId → Usuario | null }
           // crear pedido descuenta stock con $inc condicionado (stock ≥ cantidad); si no alcanza → 409
@@ -194,7 +195,7 @@ Factura {
 Pago {
   numero: Number único (consecutivo), facturaNumero: Number,
   metodo: "Efectivo" | "Tarjeta" | "Débito" | "Nequi" | "Daviplata" | "Transferencia",
-  valor: Number, comprobante: String (nombre de archivo o URL), fecha: Date,
+  valor: Number, comprobante: String (nombre de archivo o URL), comprobanteSha256: String, fecha: Date,
   idTxn: Number   // cada pago crea una Transaccion firmada → entra al flujo de fraude existente
   hash, hashAnterior
 }
@@ -204,7 +205,7 @@ Endpoints: `GET/POST /api/categorias`, `PATCH/DELETE /api/categorias/:id`; `POST
 `GET/POST /api/facturas`, `GET /api/facturas/:numero`, `PATCH /api/facturas/:numero/anular` `{ motivo }`;
 `GET/POST /api/pagos` (multipart con `comprobante`), `GET /api/pagos/:numero`.
 
-### Hash encadenado (facturas y pagos, cadenas separadas)
+### Hash encadenado (pedidos, facturas y pagos, cadenas separadas)
 ```
 hash = HMAC-SHA256(HASH_SECRET, JSON canónico de los campos sin "hash", incluido hashAnterior)
        // se reutiliza serializarTransaccion/generarHash de utils/hashTransaccion.js
@@ -212,8 +213,16 @@ primer eslabón: hashAnterior = "0" × 64
 anular una factura NO reescribe su hash: la anulación se registra en campos que no se firman
 (anulada, motivoAnulacion, anuladaPor) — lo firmado es la factura emitida.
 
-GET /api/integridad/verificar?coleccion=facturas|pagos
-  → { coleccion, total, valida: Boolean, primerRoto: { numero, esperado, guardado } | null }
+pedidos: se firman codigo, clienteCodigo, items, canal, fechaCreacion, empleadoId, creadoPor;
+         NO estado (despacho), total ni comunaDestino (los corrige Calidad; total = Σ ítems firmados).
+pagos:   se firma además comprobanteSha256 = SHA-256 del archivo del comprobante.
+
+GET /api/integridad/verificar?coleccion=pedidos|facturas|pagos
+  → { coleccion, total, valida: Boolean, primerRoto: { numero, motivo, esperado, guardado } | null }
+  (en pedidos, "numero" es el código del pedido)
+GET /api/integridad/comprobantes
+  → { pagos, conComprobante, validos, alterados: [{ numero, guardado, actual }], faltantes, sinHuella,
+      reutilizados: [{ sha256, pagos }], valido }
 ```
 
 ---

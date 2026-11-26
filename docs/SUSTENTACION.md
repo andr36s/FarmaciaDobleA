@@ -331,7 +331,7 @@ Saca el **tope** de la pila (LIFO) y lo revierte:
 6. **Análisis:** ejecutar el benchmark, cambiar a escala logarítmica y leer la explicación con la sumatoria.
 7. **Fidelización y Predicción:** semanas 21, 36 y 60; recta de regresión y predicción a 7 días.
 8. **Seguridad (fraude):** en *Transacciones* pulsar *Simular ráfaga ×3* (la tercera sale como POSIBLE_FRAUDE) y enviar una con *Simular alteración* (HASH_INVALIDO); luego ver el tablero de *Seguridad*.
-9. Terminal: `npm test` → 129 pruebas pasan.
+9. Terminal: `npm test` → 138 pruebas pasan.
 
 ---
 
@@ -423,9 +423,10 @@ Antes de la demo: tres terminales (backend, frontend y `python servicio.py` en `
 | Permisos | `middlewares/autorizar.js`, `app.js` | `autorizar("admin","empleado")` responde 403. El backend manda: ocultar el menú es solo comodidad. |
 | Inventario | `operacion/inventario.js` | `updateOne({ codigo, stock: { $gte: cantidad } }, { $inc: { stock: -cantidad } })`: MongoDB revisa y resta en una operación atómica, así dos pedidos simultáneos no dejan stock negativo. Si un ítem no alcanza, se devuelven los ya descontados (todo o nada). |
 | Consecutivos | `models/Contador.js` | `findOneAndUpdate` + `$inc` es atómico: dos facturas a la vez nunca reciben el mismo número. |
-| Hash encadenado | `integridad/cadena.js` | Cada factura firma sus datos **y** el hash de la anterior. Alterar un total rompe su hash; borrar una factura rompe el `hashAnterior` de la siguiente. Verificar es un recorrido O(n). Anular no rompe la cadena porque los campos de anulación no se firman. |
+| Hash encadenado | `integridad/cadena.js` | Cada factura firma sus datos **y** el hash de la anterior. Alterar un total rompe su hash; borrar una factura rompe el `hashAnterior` de la siguiente. Verificar es un recorrido O(n). Anular no rompe la cadena porque los campos de anulación no se firman. Son **tres cadenas**: pedidos, facturas y pagos. Del pedido se firman los ítems, el canal, el cliente y la fecha; **no** el estado (cambia en el despacho) ni el total y la comuna (Calidad los corrige; el total igual queda protegido porque sale de los ítems firmados). |
+| Comprobantes | `integridad/comprobantes.js` | Al pagar se guarda el **SHA-256 del archivo** (huella: cambia por completo con un byte) y se firma en la cadena de pagos. Verificar detecta el archivo **alterado** después del pago, el **faltante** y el **reutilizado** (misma huella en dos pagos = posible comprobante falso). Un `Map` huella → pagos lo hace en O(n). |
 
-**Demo (3 min):** entrar como cliente1 → hacer un pedido web → como empleado1 facturarlo y registrar el pago con un comprobante → la transacción aparece en *Transacciones*. Como admin, *Integridad* → "Verificar cadenas" (válida); alterar una factura en `mongosh` y verificar otra vez (muestra el número roto).
+**Demo (3 min):** entrar como cliente1 → hacer un pedido web → como empleado1 facturarlo y registrar el pago con un comprobante → la transacción aparece en *Transacciones*. Como admin, *Integridad* → "Verificar todo" (válida); alterar una factura o un pedido en `mongosh` (por ejemplo `db.pedidos.updateOne({ codigo: 1500 }, { $inc: { "items.0.cantidad": 10 } })`) y verificar otra vez (muestra el número roto). Reemplazar el archivo de un comprobante en `backend/uploads/comprobantes/` lo marca como alterado.
 
 ### 11.2 Solorzano — algoritmos, IA y limpieza
 

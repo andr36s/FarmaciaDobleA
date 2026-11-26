@@ -24,6 +24,7 @@ import { calcularCombustible } from "./combustible.js";
 import { errorHttp } from "../utils/errorHttp.js";
 import { CODIGO_INICIAL_PEDIDO, CANALES } from "../config/parametros.js";
 import { descontarStock, reponerStock } from "../operacion/inventario.js";
+import { encadenar, HASH_INICIAL } from "../integridad/cadena.js";
 import Pedido from "../models/Pedido.js";
 import Entrega from "../models/Entrega.js";
 import Cliente from "../models/Cliente.js";
@@ -227,8 +228,8 @@ export function crearPedido(datos, usuario) {
     });
     const total = items.reduce((suma, it) => suma + it.cantidad * it.precioUnitario, 0);
 
-    // Código secuencial: el mayor existente + 1.
-    const ultimo = await Pedido.findOne({}, { codigo: 1 }).sort({ codigo: -1 }).lean();
+    // Código secuencial: el mayor existente + 1. Su hash es el eslabón anterior de la cadena.
+    const ultimo = await Pedido.findOne({}, { codigo: 1, hash: 1 }).sort({ codigo: -1 }).lean();
     const codigo = ultimo ? ultimo.codigo + 1 : CODIGO_INICIAL_PEDIDO;
 
     // Inventario: todo o nada (409 si algún producto no alcanza).
@@ -237,18 +238,26 @@ export function crearPedido(datos, usuario) {
     const conEnvio = CANALES_CON_ENVIO.includes(canal);
     let pedido;
     try {
-      pedido = await Pedido.create({
-        codigo,
-        clienteCodigo: cliente.codigo,
-        comunaDestino: cliente.comuna,
-        items,
-        total,
-        estado: conEnvio ? "pendiente" : "entregado",
-        fechaCreacion: new Date(),
-        canal,
-        empleadoId: usuario && usuario.rol !== "cliente" ? usuario.id : null,
-        creadoPor: usuario?.id ?? null,
-      });
+      // Se encadena al pedido anterior (hash encadenado, integridad/cadena.js).
+      // enSerie garantiza que dos pedidos simultáneos no usen el mismo anterior.
+      pedido = await Pedido.create(
+        encadenar(
+          "pedidos",
+          {
+            codigo,
+            clienteCodigo: cliente.codigo,
+            comunaDestino: cliente.comuna,
+            items,
+            total,
+            estado: conEnvio ? "pendiente" : "entregado",
+            fechaCreacion: new Date(),
+            canal,
+            empleadoId: usuario && usuario.rol !== "cliente" ? usuario.id : null,
+            creadoPor: usuario?.id ?? null,
+          },
+          ultimo?.hash || HASH_INICIAL
+        )
+      );
     } catch (error) {
       await reponerStock(items); // el pedido no se guardó: el stock vuelve
       throw error;

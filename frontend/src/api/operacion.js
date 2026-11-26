@@ -55,3 +55,4 @@ export async function abrirComprobante(numero) {
 
 // Integridad
 export const verificarIntegridad = (coleccion) => api.get("/integridad/verificar", { params: { coleccion } });
+export const verificarComprobantes = () => api.get("/integridad/comprobantes");

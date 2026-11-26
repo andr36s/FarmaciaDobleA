@@ -178,5 +178,6 @@ Contratos, dueños de archivos y matriz de permisos en docs/CONTRATOS.md (fuente
 - Pruebas nuevas: test/operacion.test.js, test/inteligencia.test.js, test/demanda.test.js y test/datosSistema.test.js (sin Mongo ni servicio de IA).
 - Algoritmos sobre los datos del sistema (algoritmos/datosSistema.js, página Algoritmos): búsqueda lineal por ID de pedido/factura/transacción, suma de ventas, conteo por cliente O(n²) vs O(n) (optimización documentada, objetivo 6) y orden por fecha con merge sort por llave. Análisis experimental en docs/BENCHMARK.md.
 - Demanda con Simple Statistics (analisis/demanda.js) comparada con regresion.js; aumento de datos en ml/entrenar.py (sobremuestreo + GaussianNoise, solo entrenamiento).
+- Integridad: tres cadenas HMAC encadenadas (pedidos, facturas, pagos) en integridad/cadena.js; huella SHA-256 del archivo del comprobante en integridad/comprobantes.js (alterado, faltante, reutilizado). Cambiar los campos firmados obliga a volver a correr npm run seed.
 - Indicaciones del docente: C:\Users\Andrés\Desktop\Indicaciones_docente_proyecto_final.txt (fuera del repo).
 

@@ -264,6 +264,7 @@ async function generarFacturasYPagos(pedidos, usuarios) {
         metodo: faker.helpers.weightedArrayElement(METODOS_SEED),
         valor: factura.total,
         comprobante: "",
+        comprobanteSha256: "", // igual al valor por defecto del modelo: lo firmado = lo guardado
         fecha: new Date(fecha.getTime() + aleatorio(0, 10) * 60 * 1000),
         idTxn: null,
       },
@@ -337,7 +338,14 @@ async function ejecutarSeed() {
   const clientes = generarClientes();
   await Cliente.insertMany(clientes);
 
-  const { pedidos, pedidosPorDia } = generarPedidos(clientes);
+  const { pedidos: sinFirmar, pedidosPorDia } = generarPedidos(clientes);
+  // Cadena de hashes de pedidos, en orden de código (integridad/cadena.js).
+  let hashPedido = HASH_INICIAL;
+  const pedidos = sinFirmar.map((p) => {
+    const firmado = encadenar("pedidos", p, hashPedido);
+    hashPedido = firmado.hash;
+    return firmado;
+  });
   await Pedido.insertMany(pedidos);
   const sucios = clientesSucios(clientes);
   await Cliente.insertMany(sucios);

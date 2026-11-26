@@ -180,7 +180,7 @@ Desde `backend/`:
 npm test
 ```
 
-Ejecuta 129 pruebas con el runner nativo de Node. Solo 6 (la integración de `transacciones.test.js`) usan MongoDB; si no está disponible, esas se omiten y el resto corre igual:
+Ejecuta 138 pruebas con el runner nativo de Node. Solo 6 (la integración de `transacciones.test.js`) usan MongoDB; si no está disponible, esas se omiten y el resto corre igual:
 
 | Archivo | Qué verifica |
 |---|---|
@@ -194,6 +194,7 @@ Ejecuta 129 pruebas con el runner nativo de Node. Solo 6 (la integración de `tr
 | `progresion.test.js` | Semanas 21, 36 y 60; fórmulas cerradas contra recorrido semana a semana |
 | `regresion.test.js` | Recta perfecta, ejemplo calculado a mano, validaciones |
 | `demanda.test.js` | Demanda con Simple Statistics (`linearRegression`, `rSquared`): misma recta que la versión a mano |
+| `integridad.test.js` | Cadena de pedidos (alterar ítems, borrar, cambios no firmados), huella SHA-256 del comprobante: alterado, faltante y reutilizado |
 | `datosSistema.test.js` | Búsqueda lineal por ID, suma de ventas, conteo por cliente O(n²) vs O(n) (mismo resultado), orden por fecha estable y ≤ n·log₂ n |
 | `VentanaDeslizante.test.js` | agregar → limpiar → contar, deslizamiento, una ventana por usuario, inserción en orden |
 | `hashTransaccion.test.js` | JSON canónico, HMAC-SHA256, hash correcto contra datos alterados |
@@ -356,7 +357,7 @@ El backend hace cumplir la matriz de `CONTRATOS.md §3` con dos middlewares: `au
 - **Inventario:** crear un pedido descuenta el stock con un `$inc` condicionado (`stock ≥ cantidad`), atómico; si no alcanza responde **409** y no descuenta nada. Cancelar devuelve el stock. Una venta de **tienda** queda entregada y no entra a la cola.
 - **Facturas:** subtotal = total del pedido; IVA = 19 % × (subtotal − descuento); consecutivo atómico (`Contador`).
 - **Pagos:** multipart con el comprobante (PNG, JPG, WEBP o PDF, máx. 2 MB, en `backend/uploads/`). Cada pago crea una **transacción firmada** que pasa por las reglas de fraude y por la IA.
-- **Integridad:** facturas y pagos forman dos cadenas: `hash = HMAC-SHA256(llave, campos + hashAnterior)`. La página **Integridad** recorre la cadena y señala el primer eslabón roto. Para probarlo, en `mongosh`: `use farmaciadoblea` y `db.facturas.updateOne({ numero: 10 }, { $inc: { total: 1000 } })`; luego “Verificar cadenas”. Se deshace con `$inc: { total: -1000 }`.
+- **Integridad:** pedidos, facturas y pagos forman tres cadenas: `hash = HMAC-SHA256(llave, campos + hashAnterior)`. Cada pago guarda además la huella **SHA-256 del archivo del comprobante** (firmada en la cadena). La página **Integridad** recorre las cadenas, señala el primer eslabón roto y detecta comprobantes alterados, faltantes o reutilizados en varios pagos. Para probarlo, en `mongosh`: `use farmaciadoblea` y `db.facturas.updateOne({ numero: 10 }, { $inc: { total: 1000 } })`; luego “Verificar cadenas”. Se deshace con `$inc: { total: -1000 }`.
 
 ### Inteligencia (Solorzano)
 - **Benchmark:** burbuja, inserción, merge sort, quick sort y conteo hechos a mano; mediana de hasta 5 corridas en ms y operaciones contadas; gráfica en escala logarítmica. **Ranking** de productos con conteo en un `Map` y top-k con un montículo de mínimos.
@@ -375,7 +376,7 @@ El backend hace cumplir la matriz de `CONTRATOS.md §3` con dos middlewares: `au
 | PATCH | `/pedidos/:codigo/cancelar` | dueño del pedido o personal |
 | GET, POST · GET · PATCH | `/facturas` · `/facturas/:numero` · `/facturas/:numero/anular` `{ motivo }` | según rol |
 | GET, POST · GET · GET | `/pagos` · `/pagos/:numero` · `/pagos/:numero/comprobante` | según rol |
-| GET | `/integridad/verificar?coleccion=facturas\|pagos` | admin |
+| GET · GET | `/integridad/verificar?coleccion=pedidos\|facturas\|pagos` · `/integridad/comprobantes` | admin |
 | GET | `/analisis/tiempos?n=` · `/analisis/ranking?k=&dias=` | personal |
 | GET | `/perfiles/usuarios` · `/perfiles/usuarios/:email` · `/perfiles/alertas` | personal |
 | GET · POST | `/calidad` · `/calidad/limpiar` | personal · admin |

@@ -32,6 +32,9 @@ const pedidoSchema = new mongoose.Schema(
     canal: { type: String, enum: CANALES, default: "domicilio" },
     empleadoId: { type: mongoose.Schema.Types.ObjectId, ref: "Usuario", default: null },
     creadoPor: { type: mongoose.Schema.Types.ObjectId, ref: "Usuario", default: null },
+    // Hash encadenado (integridad/cadena.js): cada pedido firma también el hash del anterior.
+    hash: { type: String, default: "" },
+    hashAnterior: { type: String, default: "" },
   },
   { versionKey: false }
 );
