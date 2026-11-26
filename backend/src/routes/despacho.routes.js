@@ -1,3 +1,7 @@
+// ── Rutas del despacho: /api/despacho ─────────────────────────────
+// Cola de pedidos + pila para deshacer + Dijkstra (Actividad 2). La lógica
+// está en servicios/despacho.js; aquí solo se exponen sus operaciones.
+
 import { Router } from "express";
 import * as despacho from "../servicios/despacho.js";
 

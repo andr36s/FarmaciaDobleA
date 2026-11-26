@@ -1,3 +1,7 @@
+// ── Mapa de comunas en SVG ───────────────────────────────────────
+// Dibuja el grafo (comunas y vías con sus km), destaca la sede y resalta el
+// camino de Dijkstra que reciba. Lo usan Mapa y Despacho.
+
 import { useLayoutEffect, useMemo, useRef } from "react";
 
 // Lienzo de 800x600 donde el backend ubica los nodos (se usa si no hay nodos).

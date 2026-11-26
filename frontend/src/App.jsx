@@ -1,3 +1,7 @@
+// ── Rutas de la aplicación ───────────────────────────────────────
+// Arma las páginas a partir de rutas.js: cada una dentro del Layout (menú)
+// y protegida por rol. /login queda fuera, sin sesión.
+
 import { Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout.jsx";

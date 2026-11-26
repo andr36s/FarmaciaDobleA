@@ -1,3 +1,6 @@
+// ── Franja de actividad ──────────────────────────────────────────
+// Muestra debajo del título a qué actividad académica pertenece la página.
+
 import { useId, useState } from "react";
 import { ACTIVIDADES } from "../utils/actividades.js";
 

@@ -412,7 +412,9 @@ Se usa la **fecha de la transacción** (`date`), no la hora a la que llega a la 
 
 ## 11. Proyecto final
 
-Antes de la demo: tres terminales (backend, frontend y `python servicio.py` en `ml/`), `npm run seed:todo` y entrar como `admin@farmaciadoblea.co`.
+Antes de la demo: tres terminales (backend, frontend y `python servicio.py` en `ml/`) o `iniciar.bat`, `npm run seed:todo` y entrar como `admin@farmaciadoblea.co`.
+
+**En la app:** la página **Guía de la demo** tiene este recorrido paso a paso (qué hacer y qué decir) y en cada página la barra **«¿Cómo funciona?»** resume el proceso, la complejidad, el archivo del código y la pregunta probable. Si se deja abierta, sigue abierta al cambiar de página.
 
 ### 11.1 Gómez — operación, integridad y base de datos
 

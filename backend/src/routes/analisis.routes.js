@@ -1,3 +1,8 @@
+// ── Rutas de análisis: /api/analisis ──────────────────────────────
+// Actividad 1 (benchmark de operaciones, progresión, regresión) y proyecto
+// final (tiempos de ordenamientos, ranking, algoritmos sobre los datos del
+// sistema y la optimización medida). Solo personal (admin y empleado).
+
 import { Router } from "express";
 import Pedido from "../models/Pedido.js";
 import { benchmark, TAMANOS_POR_DEFECTO } from "../algoritmos/benchmark.js";

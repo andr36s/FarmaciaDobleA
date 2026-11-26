@@ -1,3 +1,7 @@
+// ── Rutas de pedidos: /api/pedidos ────────────────────────────────
+// Listar, buscar por código (lineal vs. binaria, contando comparaciones),
+// crear y cancelar. El cliente solo ve y crea los suyos.
+
 import { Router } from "express";
 import Pedido from "../models/Pedido.js";
 import * as despacho from "../servicios/despacho.js";

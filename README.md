@@ -40,26 +40,33 @@ FarmaciaDobleA/
 ├── backend/
 │   ├── src/
 │   │   ├── config/        db.js (conexión), parametros.js (variables y valores por defecto)
-│   │   ├── models/        Producto, Cliente, Pedido, Entrega, Nodo, Arista, Config, Transaccion, Anomalia
-│   │   ├── seed/          fijos.js, seed.js (farmacia) y seedTransacciones.js (pagos)
-│   │   ├── estructuras/   Cola, Pila, Grafo, dijkstra, VentanaDeslizante
-│   │   ├── algoritmos/    busqueda, totales, recursivo, generador, benchmark
-│   │   ├── analisis/      progresion, regresion
-│   │   ├── servicios/     combustible, despacho (cola + pila + Dijkstra), transacciones (fraude)
-│   │   ├── routes/        rutas de la API
+│   │   ├── models/        esquemas de MongoDB (Pedido, Factura, Pago, Usuario, Transaccion…)
+│   │   ├── seed/          datos de prueba: fijos, seed (farmacia) y seedTransacciones (pagos)
+│   │   ├── estructuras/   hechas a mano: Cola, Pila, Grafo, dijkstra, VentanaDeslizante
+│   │   ├── algoritmos/    búsquedas, ordenamientos, ranking, benchmarks, datosSistema
+│   │   ├── analisis/      progresión, regresión, demanda (Simple Statistics), perfilUsuario
+│   │   ├── servicios/     despacho (cola + pila + Dijkstra), transacciones (fraude), combustible
+│   │   ├── operacion/     usuarios, tokens (JWT), catálogo, inventario, facturas, pagos
+│   │   ├── integridad/    cadena (hash encadenado) y comprobantes (SHA-256 del archivo)
+│   │   ├── calidad/       reglas y limpieza de datos
+│   │   ├── ia/            características y cliente del microservicio de IA
+│   │   ├── middlewares/   autenticar (JWT) y autorizar (rol)
+│   │   ├── routes/        rutas de la API (una por módulo)
 │   │   ├── utils/         errorHttp, fechas, hashTransaccion (HMAC-SHA256)
 │   │   ├── app.js         Express: middlewares, rutas y manejo de errores
 │   │   └── server.js      punto de entrada
-│   └── test/              pruebas unitarias (*.test.js)
+│   └── test/              pruebas (*.test.js), una por módulo
 ├── frontend/
 │   └── src/
-│       ├── api/cliente.js axios apuntando a http://localhost:3000/api
-│       ├── components/    Layout (sidebar), Tarjeta, GrafoSVG, BannerActividad
-│       ├── pages/         Inicio, Despacho, Pedidos, Mapa, Analisis, Fidelizacion, Prediccion,
-│       │                  Transacciones, Seguridad
-│       └── utils/         formato, graficas (colores de recharts), fraude (textos), actividades
-├── docs/BENCHMARK.md
-└── docs/SUSTENTACION.md
+│       ├── rutas.js       ÚNICA lista de páginas, menú y roles
+│       ├── api/           cliente.js (axios), operacion.js e inteligencia.js
+│       ├── auth/          AuthContext (sesión y token)
+│       ├── components/    Layout (menú), RutaProtegida, Tarjeta, GrafoSVG, BannerActividad
+│       ├── pages/         una página por módulo (operacion/ = Catálogo, Facturas, Pagos, Usuarios)
+│       └── utils/         formato, graficas, fraude, actividades
+├── ml/                    microservicio de IA en Python (Keras + FastAPI)
+└── docs/                  CONTRATOS (API y permisos), BENCHMARK (análisis experimental),
+                           SUSTENTACION (guía para explicar el proyecto)
 ```
 
 ## Requisitos
@@ -339,6 +346,12 @@ El primer comando corre todo el proyecto; el segundo, solo las pruebas de este m
 ## Proyecto final
 
 Reparto y contratos entre Gómez (operación, integridad, base de datos) y Solorzano (algoritmos, IA, limpieza): [`docs/CONTRATOS.md`](docs/CONTRATOS.md).
+
+### Cómo recorrer la app
+- **Inicio** es el mapa del proyecto: una tarjeta por criterio de evaluación del docente (con su peso) y la tabla «requisito → dónde se ve».
+- El **menú** está agrupado por esos criterios (Operación 15 %, Algoritmos 30 %, IA 30 %, Limpieza 10 %, Integridad 10 %).
+- Arriba de cada página, la barra **«¿Cómo funciona?»** dice a qué criterio pertenece y, al desplegarla, explica el proceso, la complejidad, dónde está el código y la pregunta probable del profesor. Los textos están en `frontend/src/utils/explicaciones.js`.
+- **Guía de la demo** (`/guia`): el recorrido de la sustentación paso a paso, con qué hacer y qué decir.
 
 ### Roles y permisos
 El backend hace cumplir la matriz de `CONTRATOS.md §3` con dos middlewares: `autenticar` (valida el JWT y que el usuario siga activo) y `autorizar(...roles)`. El menú solo muestra lo que el rol puede ver.
