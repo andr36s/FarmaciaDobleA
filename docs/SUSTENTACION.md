@@ -331,7 +331,7 @@ Saca el **tope** de la pila (LIFO) y lo revierte:
 6. **Análisis:** ejecutar el benchmark, cambiar a escala logarítmica y leer la explicación con la sumatoria.
 7. **Fidelización y Predicción:** semanas 21, 36 y 60; recta de regresión y predicción a 7 días.
 8. **Seguridad (fraude):** en *Transacciones* pulsar *Simular ráfaga ×3* (la tercera sale como POSIBLE_FRAUDE) y enviar una con *Simular alteración* (HASH_INVALIDO); luego ver el tablero de *Seguridad*.
-9. Terminal: `npm test` → 121 pruebas pasan.
+9. Terminal: `npm test` → 129 pruebas pasan.
 
 ---
 
@@ -432,13 +432,15 @@ Antes de la demo: tres terminales (backend, frontend y `python servicio.py` en `
 | Tema | Dónde | Qué explicar |
 |---|---|---|
 | Ordenamientos | `algoritmos/ordenamientos.js` | Burbuja e inserción O(n²): doblar n cuadruplica el trabajo (lo prueba `inteligencia.test.js`). Merge sort O(n log n) de abajo hacia arriba (sin recursión). Quick sort con mediana de tres y pila explícita: no cae en O(n²) con listas ordenadas. Conteo O(n + k): no compara. |
-| Tiempos | `algoritmos/tiempos.js` | Mediana de 5 corridas sobre la **misma** lista; los O(n²) se omiten para n > 20.000. En escala logarítmica, una pendiente mayor = crecimiento más rápido. |
+| Tiempos | `algoritmos/tiempos.js` | Mediana de 5 corridas sobre la **misma** lista; los O(n²) se omiten para n > 20.000. Gráfica **log-log**: si T(n) = c·nᵏ, la pendiente es k (≈ 2 para O(n²), ≈ 1,1 para O(n log n)). Tablas y pendientes medidas en `docs/BENCHMARK.md`. |
+| Datos del sistema | `algoritmos/datosSistema.js` (página *Algoritmos*) | Sobre los documentos reales: búsqueda **lineal por ID** de pedido, factura o transacción O(n); **suma de ventas** O(n) (solo facturas vigentes); **conteo por cliente**; **orden por fecha** con merge sort por llave (estable, O(n log n); hace menos comparaciones que n·log₂ n porque los pedidos vienen casi ordenados). |
+| Optimización (objetivo 6) | `conteoPorClienteCuadratico` → `conteoPorClienteLineal` | Antes: para cada pedido se recorre toda la lista → n² comparaciones. Después: un `Map` cliente → cantidad, O(1) por consulta → n operaciones. Con n = 10.000: ~701 ms y 10⁸ operaciones contra ~0,6 ms y 10⁴ (más de 1.000×), con el mismo resultado. |
 | Ranking | `algoritmos/ranking.js` | Conteo en un `Map` O(m) y top-k con un montículo de mínimos O(p log k): la raíz es el peor del top; un producto nuevo solo entra si le gana. |
 | Perfiles | `analisis/perfilUsuario.js` | Simple Statistics: media, desviación muestral, cuartiles. IQR = Q3 − Q1; atípico si sale de [Q1 − 1,5·IQR, Q3 + 1,5·IQR] **de ese usuario**. Score 0–100 con cuatro señales saturadas. |
 | Calidad | `calidad/reglas.js`, `calidad/limpieza.js` | Cinco tipos de problema. Corregible (espacios, mayúsculas, "debito" → "Débito", teléfono con guiones) vs. rechazado (teléfono de 5 dígitos, comuna inexistente, monto 0): lo segundo necesita a una persona. Un duplicado solo se borra si nadie lo referencia. |
 | Modelo de IA | `ml/`, `ia/clienteML.js`, `ia/caracteristicas.js` | Las características se calculan con el historial **anterior** del usuario (búsqueda binaria sobre sus fechas). La red: Normalization → GaussianNoise → 32 → 16 → 1 (sigmoide = probabilidad). **Aumento de datos** solo en entrenamiento: cada fraude se repite 3 veces y la capa GaussianNoise (σ = 0,1, activa solo al entrenar) las vuelve distintas en cada época; `class_weight` equilibra el resto (solo ~8 % son fraude). El umbral se elige maximizando F1 en validación y las métricas se reportan en prueba (datos nunca vistos). |
 
-**Demo (3 min):** *Benchmark* → medir 1.000, 5.000, 20.000 y 100.000 en escala logarítmica. *Perfiles* → alerta de empleado2 (anula ~10 %) y un monto atípico con su diagrama de caja. *Calidad* → limpiar y ver cómo bajan los corregibles. *Modelo IA* → matriz de confusión, "Clasificar pendientes" y clasificar la transacción 510 (valor 250 millones).
+**Demo (3 min):** *Benchmark* → medir 1.000, 5.000, 20.000 y 100.000 en escala log-log. *Algoritmos* → buscar la factura 700 (700 comparaciones) y una inexistente (peor caso), y "Medir" la optimización (antes vs. después). *Perfiles* → alerta de empleado2 (anula ~10 %) y un monto atípico con su diagrama de caja. *Calidad* → limpiar y ver cómo bajan los corregibles. *Modelo IA* → matriz de confusión, "Clasificar pendientes" y clasificar la transacción 510 (valor 250 millones).
 
 **Experimento del aumento de datos** (misma semilla, mismos 3.000 ejemplos de prueba; `ml/entrenar.py`):
 

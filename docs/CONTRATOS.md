@@ -10,6 +10,10 @@ Si un contrato tiene que cambiar, **se avisa al otro antes del commit** y se act
 > `GET /api/ia/clasificadas` · `POST /api/ia/clasificar-pendientes`. El microservicio de IA expone además `POST /reentrenar`.
 > `GET /api/analisis/regresion` devuelve además `simpleStatistics: { m, b, r2, ecuacion, predicciones, comparacion: { coinciden, diferencias } }`
 > (demanda con `linearRegression` y `rSquared`, comparada con la versión a mano). `ml/metricas.json` incluye `aumento` (sobremuestreo y ruido).
+> Algoritmos sobre los datos del sistema (`algoritmos/datosSistema.js`, página `/algoritmos`, admin y empleado):
+> `GET /api/analisis/buscar?tipo=pedido|factura|transaccion&id=` → `{ tipo, campo, id, n, encontrado, posicion, operaciones, ms, documento }` ·
+> `GET /api/analisis/datos` → `{ sumaVentas, conteoPorCliente, ordenPorFecha }` ·
+> `GET /api/analisis/optimizacion?n=` → `{ filas: [{ n, antes: { ms, operaciones } | null, despues, aceleracion, iguales }], pedidosReales }`.
 > Decisiones tomadas al implementar: un pedido de canal **tienda** queda entregado y no entra a la cola; cancelar devuelve el stock;
 > las alertas de perfiles se calculan al consultar (no se guardan como Anomalia, porque ANULACIONES_EXCESIVAS no tiene transacción).
 

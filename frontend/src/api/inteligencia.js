@@ -8,6 +8,12 @@ export const obtenerTiempos = (tamanos) =>
   api.get("/analisis/tiempos", { params: { n: tamanos?.join(",") }, timeout: 120000 });
 export const obtenerRanking = ({ k = 10, dias = 30 } = {}) => api.get("/analisis/ranking", { params: { k, dias } });
 
+// Algoritmos sobre los datos del sistema (búsqueda por ID, ventas, conteo, orden por fecha, optimización)
+export const buscarPorId = (tipo, id) => api.get("/analisis/buscar", { params: { tipo, id } });
+export const obtenerAlgoritmosDatos = () => api.get("/analisis/datos");
+export const obtenerOptimizacion = (tamanos) =>
+  api.get("/analisis/optimizacion", { params: { n: tamanos?.join(",") }, timeout: 120000 });
+
 // Perfiles (Simple Statistics)
 export const obtenerPerfiles = () => api.get("/perfiles/usuarios");
 export const obtenerPerfil = (email) => api.get(`/perfiles/usuarios/${encodeURIComponent(email)}`);

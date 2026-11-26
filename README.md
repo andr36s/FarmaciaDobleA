@@ -22,7 +22,7 @@ El proyecto cubre tres actividades del curso. En el frontend, cada página lleva
 | **2** | Estructuras de datos: cola, pila, grafo y Dijkstra; distancias y gasolina de cada entrega | Despacho, Mapa, Pedidos | `backend/src/estructuras/` (`Cola.js`, `Pila.js`, `Grafo.js`, `dijkstra.js`), `backend/src/servicios/despacho.js`, `combustible.js`, `backend/src/seed/fijos.js`, `frontend/src/pages/Despacho.jsx`, `Mapa.jsx`, `Pedidos.jsx`, `frontend/src/components/GrafoSVG.jsx` |
 | **3** | Técnicas de resolución: ventana deslizante, firma HMAC-SHA256 y detección de fraude | Transacciones, Seguridad | `backend/src/estructuras/VentanaDeslizante.js`, `backend/src/utils/hashTransaccion.js`, `backend/src/servicios/transacciones.js`, `backend/src/models/Transaccion.js`, `Anomalia.js`, `backend/src/seed/seedTransacciones.js`, `frontend/src/pages/Transacciones.jsx`, `Seguridad.jsx` |
 
-Las pruebas de cada actividad están en `backend/test/` (ver [Pruebas](#pruebas)). La guía para la sustentación está en [`docs/SUSTENTACION.md`](docs/SUSTENTACION.md).
+Las pruebas de cada actividad están en `backend/test/` (ver [Pruebas](#pruebas)). La guía para la sustentación está en [`docs/SUSTENTACION.md`](docs/SUSTENTACION.md). El análisis experimental (tiempos, pendientes log-log y la optimización medida) está en [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
 
 ## Tecnologías
 
@@ -58,6 +58,7 @@ FarmaciaDobleA/
 │       ├── pages/         Inicio, Despacho, Pedidos, Mapa, Analisis, Fidelizacion, Prediccion,
 │       │                  Transacciones, Seguridad
 │       └── utils/         formato, graficas (colores de recharts), fraude (textos), actividades
+├── docs/BENCHMARK.md
 └── docs/SUSTENTACION.md
 ```
 
@@ -179,7 +180,7 @@ Desde `backend/`:
 npm test
 ```
 
-Ejecuta 121 pruebas con el runner nativo de Node. Solo 6 (la integración de `transacciones.test.js`) usan MongoDB; si no está disponible, esas se omiten y el resto corre igual:
+Ejecuta 129 pruebas con el runner nativo de Node. Solo 6 (la integración de `transacciones.test.js`) usan MongoDB; si no está disponible, esas se omiten y el resto corre igual:
 
 | Archivo | Qué verifica |
 |---|---|
@@ -193,6 +194,7 @@ Ejecuta 121 pruebas con el runner nativo de Node. Solo 6 (la integración de `tr
 | `progresion.test.js` | Semanas 21, 36 y 60; fórmulas cerradas contra recorrido semana a semana |
 | `regresion.test.js` | Recta perfecta, ejemplo calculado a mano, validaciones |
 | `demanda.test.js` | Demanda con Simple Statistics (`linearRegression`, `rSquared`): misma recta que la versión a mano |
+| `datosSistema.test.js` | Búsqueda lineal por ID, suma de ventas, conteo por cliente O(n²) vs O(n) (mismo resultado), orden por fecha estable y ≤ n·log₂ n |
 | `VentanaDeslizante.test.js` | agregar → limpiar → contar, deslizamiento, una ventana por usuario, inserción en orden |
 | `hashTransaccion.test.js` | JSON canónico, HMAC-SHA256, hash correcto contra datos alterados |
 | `transacciones.test.js` | Las tres reglas de fraude, franjas horarias e integración con MongoDB (ver [Pruebas del módulo](#pruebas-del-módulo)) |
@@ -227,6 +229,9 @@ Otros comandos:
 | GET | `/analisis/benchmark?n=10,100,1000,10000` | Operaciones de cada algoritmo para cada n (máx. 200.000) |
 | GET | `/analisis/progresion?a1=2&d=2&limites=42,72,120` | Semanas en que se alcanza cada límite |
 | GET | `/analisis/regresion?dias=2,5,7` | Recta de regresión y predicciones (a mano y con Simple Statistics, campo `simpleStatistics`) |
+| GET | `/analisis/buscar?tipo=…&id=` (tipo: `pedido`, `factura` o `transaccion`) | Búsqueda lineal por ID con comparaciones contadas |
+| GET | `/analisis/datos` | Suma de ventas, conteo por cliente y pedidos ordenados por fecha (merge sort) |
+| GET | `/analisis/optimizacion?n=1000,2000,5000,10000` | Conteo por cliente antes O(n²) vs. después O(n), en ms y operaciones |
 | GET / PUT | `/config` | Rendimiento de la moto (km/L), precio del litro y sede |
 | GET | `/clientes`, `/productos` | Catálogos para el formulario de pedidos |
 

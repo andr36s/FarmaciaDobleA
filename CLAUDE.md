@@ -175,5 +175,8 @@ Contratos, dueños de archivos y matriz de permisos en docs/CONTRATOS.md (fuente
 - Gómez: middlewares/ (autenticar JWT, autorizar por rol), operacion/ (tokens, usuarios, catalogo, inventario, facturas, pagos), integridad/cadena.js (hash encadenado HMAC de facturas y pagos), páginas Login, operacion/*, Integridad.
 - Solorzano: algoritmos/ordenamientos.js, tiempos.js, ranking.js; analisis/perfilUsuario.js (Simple Statistics); calidad/ (reglas y limpieza); ia/ (caracteristicas y clienteML); ml/ (Python: Keras + FastAPI en 127.0.0.1:8000); páginas Benchmark, Perfiles, Calidad, ModeloIA, Panel.
 - frontend/src/rutas.js es la única fuente de rutas, menú y roles. Cada módulo pone sus llamadas en api/operacion.js o api/inteligencia.js.
-- Pruebas nuevas: test/operacion.test.js y test/inteligencia.test.js (sin Mongo ni servicio de IA).
+- Pruebas nuevas: test/operacion.test.js, test/inteligencia.test.js, test/demanda.test.js y test/datosSistema.test.js (sin Mongo ni servicio de IA).
+- Algoritmos sobre los datos del sistema (algoritmos/datosSistema.js, página Algoritmos): búsqueda lineal por ID de pedido/factura/transacción, suma de ventas, conteo por cliente O(n²) vs O(n) (optimización documentada, objetivo 6) y orden por fecha con merge sort por llave. Análisis experimental en docs/BENCHMARK.md.
+- Demanda con Simple Statistics (analisis/demanda.js) comparada con regresion.js; aumento de datos en ml/entrenar.py (sobremuestreo + GaussianNoise, solo entrenamiento).
+- Indicaciones del docente: C:\Users\Andrés\Desktop\Indicaciones_docente_proyecto_final.txt (fuera del repo).
 

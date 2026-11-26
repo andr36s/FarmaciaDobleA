@@ -103,7 +103,17 @@ export default function Benchmark() {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={serie} margin={{ top: 10, right: 24, bottom: 4, left: 8 }}>
                   <CartesianGrid stroke={REJILLA} vertical={false} />
-                  <XAxis dataKey="n" {...ejeProps} tickFormatter={entero} />
+                  {/* Log-log: con los dos ejes logarítmicos, T(n) = c·nᵏ se ve como una recta de pendiente k
+                      (k = 1 para O(n), k = 2 para O(n²)); O(n log n) queda apenas por encima de 1. */}
+                  <XAxis
+                    dataKey="n"
+                    type="number"
+                    scale={logaritmica ? "log" : "auto"}
+                    domain={["dataMin", "dataMax"]}
+                    ticks={serie.map((f) => f.n)}
+                    {...ejeProps}
+                    tickFormatter={entero}
+                  />
                   <YAxis
                     {...ejeProps}
                     scale={logaritmica ? "log" : "auto"}
@@ -133,7 +143,8 @@ export default function Benchmark() {
             <p className="nota-grafica texto-suave">
               Node {datos.entorno.node} · {datos.entorno.cpu} · mediana de hasta {datos.corridas} corridas (los más lentos
               paran a los 1,5 s) · valores de 0 a{" "}
-              {entero(datos.rangoValores - 1)}. En escala logarítmica, una recta más empinada = crecimiento más rápido.
+              {entero(datos.rangoValores - 1)}. En escala log-log (los dos ejes logarítmicos) la pendiente de cada recta es el
+              exponente: ≈ 1 para O(n), ≈ 2 para O(n²).
             </p>
           </div>
 

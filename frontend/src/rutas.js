@@ -46,6 +46,7 @@ export const RUTAS = [
 
   // Análisis e IA (Solorzano + Actividad 1)
   { path: "/benchmark", etiqueta: "Benchmark", icono: "⏱️", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Benchmark.jsx")), dueno: "B" },
+  { path: "/algoritmos", etiqueta: "Algoritmos", icono: "🔎", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/AlgoritmosDatos.jsx")), dueno: "A" },
   { path: "/analisis", etiqueta: "Análisis", icono: "📊", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Analisis.jsx")), dueno: "hecha" },
   { path: "/fidelizacion", etiqueta: "Fidelización", icono: "🎁", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Fidelizacion.jsx")), dueno: "hecha" },
   { path: "/prediccion", etiqueta: "Predicción", icono: "📈", roles: PERSONAL, seccion: "analisis", componente: lazy(() => import("./pages/Prediccion.jsx")), dueno: "hecha" },
