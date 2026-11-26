@@ -12,6 +12,8 @@ const pagoSchema = new mongoose.Schema(
     metodo: { type: String, enum: METODOS_PAGO, required: true },
     valor: { type: Number, required: true, min: 0 },
     comprobante: { type: String, default: "" }, // nombre del archivo o URL
+    // SHA-256 del archivo del comprobante ("" si no hay). Se firma en la cadena.
+    comprobanteSha256: { type: String, default: "" },
     fecha: { type: Date, default: Date.now },
     idTxn: { type: Number, default: null },
     hash: { type: String, required: true },

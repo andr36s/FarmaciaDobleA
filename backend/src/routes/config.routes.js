@@ -1,3 +1,7 @@
+// ── Rutas de configuración: /api/config ───────────────────────────
+// Parámetros del despacho: rendimiento de la moto, precio de la gasolina y
+// sede. Todos los del personal los ven; solo el admin los cambia.
+
 import { Router } from "express";
 import Config from "../models/Config.js";
 import * as despacho from "../servicios/despacho.js";

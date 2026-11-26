@@ -8,6 +8,12 @@ Si un contrato tiene que cambiar, **se avisa al otro antes del commit** y se act
 > `PATCH /api/auth/yo` `{ nombre }` · `PATCH /api/pedidos/:codigo/cancelar` · `PATCH /api/productos/:codigo/stock` `{ ajuste }` ·
 > `GET /api/pagos/:numero/comprobante` · `GET /api/analisis/ranking` · `GET /api/perfiles/usuarios` · `GET /api/calidad/ultima` ·
 > `GET /api/ia/clasificadas` · `POST /api/ia/clasificar-pendientes`. El microservicio de IA expone además `POST /reentrenar`.
+> `GET /api/analisis/regresion` devuelve además `simpleStatistics: { m, b, r2, ecuacion, predicciones, comparacion: { coinciden, diferencias } }`
+> (demanda con `linearRegression` y `rSquared`, comparada con la versión a mano). `ml/metricas.json` incluye `aumento` (sobremuestreo y ruido).
+> Algoritmos sobre los datos del sistema (`algoritmos/datosSistema.js`, página `/algoritmos`, admin y empleado):
+> `GET /api/analisis/buscar?tipo=pedido|factura|transaccion&id=` → `{ tipo, campo, id, n, encontrado, posicion, operaciones, ms, documento }` ·
+> `GET /api/analisis/datos` → `{ sumaVentas, conteoPorCliente, ordenPorFecha }` ·
+> `GET /api/analisis/optimizacion?n=` → `{ filas: [{ n, antes: { ms, operaciones } | null, despues, aceleracion, iguales }], pedidosReales }`.
 > Decisiones tomadas al implementar: un pedido de canal **tienda** queda entregado y no entra a la cola; cancelar devuelve el stock;
 > las alertas de perfiles se calculan al consultar (no se guardan como Anomalia, porque ANULACIONES_EXCESIVAS no tiene transacción).
 
@@ -132,7 +138,7 @@ El **backend** hace cumplir los permisos; ocultar opciones en el menú es solo c
 | Login, `/auth/yo`, cambiar su contraseña | Sí | Sí | Sí |
 | Usuarios | CRUD; asignar rol; desactivar | Ver y crear clientes | Ver/editar su perfil (nombre, clave), nunca el rol |
 | Categorías e ítems | CRUD | Ver; ajustar stock | Ver catálogo |
-| Pedidos | Ver y gestionar todos | Crear para cualquier cliente (canal tienda/teléfono); ver todos; cambiar estado | Crear los suyos (canal web); ver los suyos; cancelar si sigue pendiente |
+| Pedidos | Ver y gestionar todos | Crear para cualquier cliente (canal tienda/teléfono/domicilio/app); ver todos; cambiar estado | Crear los suyos (canal web o app); ver los suyos; cancelar si sigue pendiente |
 | Despacho y mapa (Dijkstra) | Sí | Sí | No |
 | Facturas | Ver todas; anular cualquiera | Generar; ver; anular las propias con motivo | Ver las suyas |
 | Pagos y comprobantes | Ver todos | Registrar pagos en tienda y adjuntar comprobante | Pagar sus facturas, adjuntar comprobante, ver los suyos |
@@ -169,7 +175,9 @@ Categoria { nombre: String único (normalizado), descripcion, activa: Boolean }
 Producto  + { categoriaId: ObjectId → Categoria | null, stock: Number ≥ 0 (default 0), stockMinimo: Number (default 5) }
           // "categoria" (texto) se conserva por compatibilidad con las Actividades 1–3
 
-Pedido    + { canal: "tienda" | "web" | "telefono" | "domicilio" (default "domicilio"),
+Pedido    + { hash, hashAnterior,   // cadena de pedidos
+              canal: "tienda" | "web" | "app" | "telefono" | "domicilio" (default "domicilio"),
+              // tienda = presencial (entregado en el mostrador); los demás entran a la cola
               empleadoId: ObjectId → Usuario | null,
               creadoPor:  ObjectId → Usuario | null }
           // crear pedido descuenta stock con $inc condicionado (stock ≥ cantidad); si no alcanza → 409
@@ -188,7 +196,7 @@ Factura {
 Pago {
   numero: Number único (consecutivo), facturaNumero: Number,
   metodo: "Efectivo" | "Tarjeta" | "Débito" | "Nequi" | "Daviplata" | "Transferencia",
-  valor: Number, comprobante: String (nombre de archivo o URL), fecha: Date,
+  valor: Number, comprobante: String (nombre de archivo o URL), comprobanteSha256: String, fecha: Date,
   idTxn: Number   // cada pago crea una Transaccion firmada → entra al flujo de fraude existente
   hash, hashAnterior
 }
@@ -198,7 +206,7 @@ Endpoints: `GET/POST /api/categorias`, `PATCH/DELETE /api/categorias/:id`; `POST
 `GET/POST /api/facturas`, `GET /api/facturas/:numero`, `PATCH /api/facturas/:numero/anular` `{ motivo }`;
 `GET/POST /api/pagos` (multipart con `comprobante`), `GET /api/pagos/:numero`.
 
-### Hash encadenado (facturas y pagos, cadenas separadas)
+### Hash encadenado (pedidos, facturas y pagos, cadenas separadas)
 ```
 hash = HMAC-SHA256(HASH_SECRET, JSON canónico de los campos sin "hash", incluido hashAnterior)
        // se reutiliza serializarTransaccion/generarHash de utils/hashTransaccion.js
@@ -206,8 +214,16 @@ primer eslabón: hashAnterior = "0" × 64
 anular una factura NO reescribe su hash: la anulación se registra en campos que no se firman
 (anulada, motivoAnulacion, anuladaPor) — lo firmado es la factura emitida.
 
-GET /api/integridad/verificar?coleccion=facturas|pagos
-  → { coleccion, total, valida: Boolean, primerRoto: { numero, esperado, guardado } | null }
+pedidos: se firman codigo, clienteCodigo, items, canal, fechaCreacion, empleadoId, creadoPor;
+         NO estado (despacho), total ni comunaDestino (los corrige Calidad; total = Σ ítems firmados).
+pagos:   se firma además comprobanteSha256 = SHA-256 del archivo del comprobante.
+
+GET /api/integridad/verificar?coleccion=pedidos|facturas|pagos
+  → { coleccion, total, valida: Boolean, primerRoto: { numero, motivo, esperado, guardado } | null }
+  (en pedidos, "numero" es el código del pedido)
+GET /api/integridad/comprobantes
+  → { pagos, conComprobante, validos, alterados: [{ numero, guardado, actual }], faltantes, sinHuella,
+      reutilizados: [{ sha256, pagos }], valido }
 ```
 
 ---

@@ -24,6 +24,7 @@ import { calcularCombustible } from "./combustible.js";
 import { errorHttp } from "../utils/errorHttp.js";
 import { CODIGO_INICIAL_PEDIDO, CANALES } from "../config/parametros.js";
 import { descontarStock, reponerStock } from "../operacion/inventario.js";
+import { encadenar, HASH_INICIAL } from "../integridad/cadena.js";
 import Pedido from "../models/Pedido.js";
 import Entrega from "../models/Entrega.js";
 import Cliente from "../models/Cliente.js";
@@ -168,12 +169,13 @@ export function estado() {
 
 // Canales que se despachan en moto (entran a la cola). Una venta de "tienda"
 // se entrega en el mostrador: queda 'entregado' y no pasa por Dijkstra.
-const CANALES_CON_ENVIO = ["domicilio", "web", "telefono"];
+const CANALES_CON_ENVIO = ["domicilio", "web", "app", "telefono"];
 
 /** Canal del pedido según quién lo crea (docs/CONTRATOS.md §3). */
 function canalDelPedido(canalPedido, usuario) {
   if (!usuario) return canalPedido ?? "domicilio"; // seed y pruebas sin sesión
-  if (usuario.rol === "cliente") return "web"; // el cliente siempre compra por la web
+  // El cliente compra por la web o por la app móvil (que envía canal: "app").
+  if (usuario.rol === "cliente") return canalPedido === "app" ? "app" : "web";
   const canal = canalPedido ?? "domicilio";
   if (!CANALES.includes(canal)) throw errorHttp(400, `Canal inválido. Use uno de: ${CANALES.join(", ")}`);
   return canal;
@@ -182,7 +184,7 @@ function canalDelPedido(canalPedido, usuario) {
 /**
  * Crea un pedido nuevo, descuenta el stock y, si tiene envío, lo pone al
  * FINAL de la cola.
- *   cliente  → clienteCodigo = el suyo, canal "web"
+ *   cliente  → clienteCodigo = el suyo, canal "web" (o "app" si viene de la app móvil)
  *   personal → cualquier cliente y canal; queda registrado como empleadoId
  * @param {{ clienteCodigo: number, canal?: string, items: { productoCodigo: number, cantidad: number }[] }} datos
  * @param {{ id: string, rol: string, clienteCodigo: number|null }} [usuario] quien lo crea
@@ -227,8 +229,8 @@ export function crearPedido(datos, usuario) {
     });
     const total = items.reduce((suma, it) => suma + it.cantidad * it.precioUnitario, 0);
 
-    // Código secuencial: el mayor existente + 1.
-    const ultimo = await Pedido.findOne({}, { codigo: 1 }).sort({ codigo: -1 }).lean();
+    // Código secuencial: el mayor existente + 1. Su hash es el eslabón anterior de la cadena.
+    const ultimo = await Pedido.findOne({}, { codigo: 1, hash: 1 }).sort({ codigo: -1 }).lean();
     const codigo = ultimo ? ultimo.codigo + 1 : CODIGO_INICIAL_PEDIDO;
 
     // Inventario: todo o nada (409 si algún producto no alcanza).
@@ -237,18 +239,26 @@ export function crearPedido(datos, usuario) {
     const conEnvio = CANALES_CON_ENVIO.includes(canal);
     let pedido;
     try {
-      pedido = await Pedido.create({
-        codigo,
-        clienteCodigo: cliente.codigo,
-        comunaDestino: cliente.comuna,
-        items,
-        total,
-        estado: conEnvio ? "pendiente" : "entregado",
-        fechaCreacion: new Date(),
-        canal,
-        empleadoId: usuario && usuario.rol !== "cliente" ? usuario.id : null,
-        creadoPor: usuario?.id ?? null,
-      });
+      // Se encadena al pedido anterior (hash encadenado, integridad/cadena.js).
+      // enSerie garantiza que dos pedidos simultáneos no usen el mismo anterior.
+      pedido = await Pedido.create(
+        encadenar(
+          "pedidos",
+          {
+            codigo,
+            clienteCodigo: cliente.codigo,
+            comunaDestino: cliente.comuna,
+            items,
+            total,
+            estado: conEnvio ? "pendiente" : "entregado",
+            fechaCreacion: new Date(),
+            canal,
+            empleadoId: usuario && usuario.rol !== "cliente" ? usuario.id : null,
+            creadoPor: usuario?.id ?? null,
+          },
+          ultimo?.hash || HASH_INICIAL
+        )
+      );
     } catch (error) {
       await reponerStock(items); // el pedido no se guardó: el stock vuelve
       throw error;

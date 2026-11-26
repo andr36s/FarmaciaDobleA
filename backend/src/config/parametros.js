@@ -50,7 +50,8 @@ export const ROLES = ["admin", "empleado", "cliente"];
 
 // ── Facturación ──────────────────────────────────────────────────
 export const IVA = Number(process.env.IVA ?? 0.19);
-export const CANALES = ["tienda", "web", "telefono", "domicilio"];
+// tienda = venta presencial en el mostrador; app = aplicación móvil del cliente.
+export const CANALES = ["tienda", "web", "app", "telefono", "domicilio"];
 
 // ── Microservicio de IA (Python + Keras, carpeta ml/) ─────────────
 export const ML_URL = process.env.ML_URL || "http://127.0.0.1:8000";

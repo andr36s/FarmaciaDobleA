@@ -1,3 +1,7 @@
+// ── Rutas de transacciones y anomalías: /api ──────────────────────
+// Entrada de pagos con detección de fraude (Actividad 3): POST /transacciones
+// es pública porque la protege la firma HMAC; el resto es solo del personal.
+
 import { Router } from "express";
 import Transaccion from "../models/Transaccion.js";
 import Anomalia, { TIPOS_ANOMALIA, NIVELES_ANOMALIA, ESTADOS_ANOMALIA } from "../models/Anomalia.js";

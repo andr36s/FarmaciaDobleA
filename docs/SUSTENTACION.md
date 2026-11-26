@@ -331,7 +331,7 @@ Saca el **tope** de la pila (LIFO) y lo revierte:
 6. **Análisis:** ejecutar el benchmark, cambiar a escala logarítmica y leer la explicación con la sumatoria.
 7. **Fidelización y Predicción:** semanas 21, 36 y 60; recta de regresión y predicción a 7 días.
 8. **Seguridad (fraude):** en *Transacciones* pulsar *Simular ráfaga ×3* (la tercera sale como POSIBLE_FRAUDE) y enviar una con *Simular alteración* (HASH_INVALIDO); luego ver el tablero de *Seguridad*.
-9. Terminal: `npm test` → 118 pruebas pasan.
+9. Terminal: `npm test` → 143 pruebas pasan.
 
 ---
 
@@ -412,7 +412,9 @@ Se usa la **fecha de la transacción** (`date`), no la hora a la que llega a la 
 
 ## 11. Proyecto final
 
-Antes de la demo: tres terminales (backend, frontend y `python servicio.py` en `ml/`), `npm run seed:todo` y entrar como `admin@farmaciadoblea.co`.
+Antes de la demo: tres terminales (backend, frontend y `python servicio.py` en `ml/`) o `iniciar.bat`, `npm run seed:todo` y entrar como `admin@farmaciadoblea.co`.
+
+**En la app:** la página **Guía de la demo** tiene este recorrido paso a paso (qué hacer y qué decir) y en cada página la barra **«¿Cómo funciona?»** resume el proceso, la complejidad, el archivo del código y la pregunta probable. Si se deja abierta, sigue abierta al cambiar de página.
 
 ### 11.1 Gómez — operación, integridad y base de datos
 
@@ -423,22 +425,39 @@ Antes de la demo: tres terminales (backend, frontend y `python servicio.py` en `
 | Permisos | `middlewares/autorizar.js`, `app.js` | `autorizar("admin","empleado")` responde 403. El backend manda: ocultar el menú es solo comodidad. |
 | Inventario | `operacion/inventario.js` | `updateOne({ codigo, stock: { $gte: cantidad } }, { $inc: { stock: -cantidad } })`: MongoDB revisa y resta en una operación atómica, así dos pedidos simultáneos no dejan stock negativo. Si un ítem no alcanza, se devuelven los ya descontados (todo o nada). |
 | Consecutivos | `models/Contador.js` | `findOneAndUpdate` + `$inc` es atómico: dos facturas a la vez nunca reciben el mismo número. |
-| Hash encadenado | `integridad/cadena.js` | Cada factura firma sus datos **y** el hash de la anterior. Alterar un total rompe su hash; borrar una factura rompe el `hashAnterior` de la siguiente. Verificar es un recorrido O(n). Anular no rompe la cadena porque los campos de anulación no se firman. |
+| Hash encadenado | `integridad/cadena.js` | Cada factura firma sus datos **y** el hash de la anterior. Alterar un total rompe su hash; borrar una factura rompe el `hashAnterior` de la siguiente. Verificar es un recorrido O(n). Anular no rompe la cadena porque los campos de anulación no se firman. Son **tres cadenas**: pedidos, facturas y pagos. Del pedido se firman los ítems, el canal, el cliente y la fecha; **no** el estado (cambia en el despacho) ni el total y la comuna (Calidad los corrige; el total igual queda protegido porque sale de los ítems firmados). |
+| Comprobantes | `integridad/comprobantes.js` | Al pagar se guarda el **SHA-256 del archivo** (huella: cambia por completo con un byte) y se firma en la cadena de pagos. Verificar detecta el archivo **alterado** después del pago, el **faltante** y el **reutilizado** (misma huella en dos pagos = posible comprobante falso). Un `Map` huella → pagos lo hace en O(n). |
 
-**Demo (3 min):** entrar como cliente1 → hacer un pedido web → como empleado1 facturarlo y registrar el pago con un comprobante → la transacción aparece en *Transacciones*. Como admin, *Integridad* → "Verificar cadenas" (válida); alterar una factura en `mongosh` y verificar otra vez (muestra el número roto).
+**Demo (3 min):** entrar como cliente1 → hacer un pedido web → como empleado1 facturarlo y registrar el pago con un comprobante → la transacción aparece en *Transacciones*. Como admin, *Integridad* → "Verificar todo" (válida); alterar una factura o un pedido en `mongosh` (por ejemplo `db.pedidos.updateOne({ codigo: 1500 }, { $inc: { "items.0.cantidad": 10 } })`) y verificar otra vez (muestra el número roto). Reemplazar el archivo de un comprobante en `backend/uploads/comprobantes/` lo marca como alterado.
 
 ### 11.2 Solorzano — algoritmos, IA y limpieza
 
 | Tema | Dónde | Qué explicar |
 |---|---|---|
 | Ordenamientos | `algoritmos/ordenamientos.js` | Burbuja e inserción O(n²): doblar n cuadruplica el trabajo (lo prueba `inteligencia.test.js`). Merge sort O(n log n) de abajo hacia arriba (sin recursión). Quick sort con mediana de tres y pila explícita: no cae en O(n²) con listas ordenadas. Conteo O(n + k): no compara. |
-| Tiempos | `algoritmos/tiempos.js` | Mediana de 5 corridas sobre la **misma** lista; los O(n²) se omiten para n > 20.000. En escala logarítmica, una pendiente mayor = crecimiento más rápido. |
+| Tiempos | `algoritmos/tiempos.js` | Mediana de 5 corridas sobre la **misma** lista; los O(n²) se omiten para n > 20.000. Gráfica **log-log**: si T(n) = c·nᵏ, la pendiente es k (≈ 2 para O(n²), ≈ 1,1 para O(n log n)). Tablas y pendientes medidas en `docs/BENCHMARK.md`. |
+| Datos del sistema | `algoritmos/datosSistema.js` (página *Algoritmos*) | Sobre los documentos reales: búsqueda **lineal por ID** de pedido, factura o transacción O(n); **suma de ventas** O(n) (solo facturas vigentes); **conteo por cliente**; **orden por fecha** con merge sort por llave (estable, O(n log n); hace menos comparaciones que n·log₂ n porque los pedidos vienen casi ordenados). |
+| Optimización (objetivo 6) | `conteoPorClienteCuadratico` → `conteoPorClienteLineal` | Antes: para cada pedido se recorre toda la lista → n² comparaciones. Después: un `Map` cliente → cantidad, O(1) por consulta → n operaciones. Con n = 10.000: ~701 ms y 10⁸ operaciones contra ~0,6 ms y 10⁴ (más de 1.000×), con el mismo resultado. |
 | Ranking | `algoritmos/ranking.js` | Conteo en un `Map` O(m) y top-k con un montículo de mínimos O(p log k): la raíz es el peor del top; un producto nuevo solo entra si le gana. |
 | Perfiles | `analisis/perfilUsuario.js` | Simple Statistics: media, desviación muestral, cuartiles. IQR = Q3 − Q1; atípico si sale de [Q1 − 1,5·IQR, Q3 + 1,5·IQR] **de ese usuario**. Score 0–100 con cuatro señales saturadas. |
-| Calidad | `calidad/reglas.js`, `calidad/limpieza.js` | Cinco tipos de problema. Corregible (espacios, mayúsculas, "debito" → "Débito", teléfono con guiones) vs. rechazado (teléfono de 5 dígitos, comuna inexistente, monto 0): lo segundo necesita a una persona. Un duplicado solo se borra si nadie lo referencia. |
-| Modelo de IA | `ml/`, `ia/clienteML.js`, `ia/caracteristicas.js` | Las características se calculan con el historial **anterior** del usuario (búsqueda binaria sobre sus fechas). La red: Normalization → 32 → 16 → 1 (sigmoide = probabilidad). `class_weight` compensa que solo ~8 % son fraude. El umbral se elige maximizando F1 en validación y las métricas se reportan en prueba (datos nunca vistos). |
+| Calidad | `calidad/reglas.js`, `calidad/limpieza.js` | Cinco tipos de problema. Corregible (espacios, mayúsculas, "debito" → "Débito", teléfono con guiones) vs. rechazado (teléfono de 5 dígitos, comuna inexistente, monto 0): lo segundo necesita a una persona. Un duplicado solo se borra si nadie lo referencia. **Categorías:** el nombre se normaliza ("  vitaminas y   SUPLEMENTOS " → "Vitaminas y suplementos"); una duplicada escrita distinto ("ANTIALERGICOS") se **fusiona** con la original (sus productos pasan a ella) y se borra; y se revisa que el texto de categoría de cada producto sea el de su categoría. |
+| Modelo de IA | `ml/`, `ia/clienteML.js`, `ia/caracteristicas.js` | Las características se calculan con el historial **anterior** del usuario (búsqueda binaria sobre sus fechas). La red: Normalization → GaussianNoise → 32 → 16 → 1 (sigmoide = probabilidad). **Aumento de datos** solo en entrenamiento: cada fraude se repite 3 veces y la capa GaussianNoise (σ = 0,1, activa solo al entrenar) las vuelve distintas en cada época; `class_weight` equilibra el resto (solo ~8 % son fraude). El umbral se elige maximizando F1 en validación y las métricas se reportan en prueba (datos nunca vistos). |
 
-**Demo (3 min):** *Benchmark* → medir 1.000, 5.000, 20.000 y 100.000 en escala logarítmica. *Perfiles* → alerta de empleado2 (anula ~10 %) y un monto atípico con su diagrama de caja. *Calidad* → limpiar y ver cómo bajan los corregibles. *Modelo IA* → matriz de confusión, "Clasificar pendientes" y clasificar la transacción 510 (valor 250 millones).
+**Demo (3 min):** *Benchmark* → medir 1.000, 5.000, 20.000 y 100.000 en escala log-log. *Algoritmos* → buscar la factura 700 (700 comparaciones) y una inexistente (peor caso), y "Medir" la optimización (antes vs. después). *Perfiles* → alerta de empleado2 (anula ~10 %) y un monto atípico con su diagrama de caja. *Calidad* → limpiar y ver cómo bajan los corregibles. *Modelo IA* → matriz de confusión, "Clasificar pendientes" y clasificar la transacción 510 (valor 250 millones).
+
+**Experimento del aumento de datos** (misma semilla, mismos 3.000 ejemplos de prueba; `ml/entrenar.py`):
+
+| Configuración | Precisión | Recall | F1 | Falsas alarmas (FP) | Fraudes no detectados (FN) |
+|---|---|---|---|---|---|
+| Sin aumento | 0,929 | 0,835 | 0,880 | 15 | 39 |
+| Solo ruido gaussiano (σ = 0,1) | 0,910 | 0,852 | 0,880 | 20 | 35 |
+| **Sobremuestreo ×3 + ruido (el modelo final)** | 0,878 | **0,911** | **0,894** | 30 | **21** |
+
+(24 características de entrada, con el canal `app`; accuracy del modelo final 0,983, umbral 0,86.)
+
+Lectura: el aumento sube el F1 de 0,880 a 0,894 y, sobre todo, el **recall de 0,835 a 0,911**: se escapan **18 fraudes menos** (39 → 21) a cambio de 15 falsas alarmas más. En fraude eso conviene, porque un fraude no detectado cuesta más que una alarma que un empleado revisa y descarta. Ojo: el efecto depende de los datos. Con un conjunto generado antes (sin el canal `app`) el F1 quedó igual y el aumento movió el equilibrio al revés (menos falsas alarmas, más fraudes sin detectar), así que la conclusión honesta es que el aumento ayuda a la clase minoritaria pero hay que medirlo siempre. El sobremuestreo se aplica **solo al entrenamiento** (si se hiciera antes de dividir, copias de un mismo fraude caerían en prueba y las métricas saldrían infladas: fuga de datos). La capa `Normalization` se ajusta con el entrenamiento **original**, antes de sobremuestrear, para que la media y la varianza sean las de los datos reales.
+
+**Demanda con Simple Statistics** (`backend/src/analisis/demanda.js`): `linearRegression` + `rSquared` sobre los pedidos por día; la página *Predicción* la muestra al lado de `regresion.js` (hecha a mano) y marca si coinciden m, b y R². Pruebas: `test/demanda.test.js`.
 
 ### 11.3 Preguntas probables
 

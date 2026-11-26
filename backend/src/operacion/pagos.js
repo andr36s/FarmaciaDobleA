@@ -17,6 +17,7 @@ import Factura from "../models/Factura.js";
 import Contador from "../models/Contador.js";
 import { errorHttp } from "../utils/errorHttp.js";
 import { encadenar, HASH_INICIAL } from "../integridad/cadena.js";
+import { sha256Archivo } from "../integridad/comprobantes.js";
 import { firmarTransaccion, procesarTransaccion } from "../servicios/transacciones.js";
 
 const carpeta = path.dirname(fileURLToPath(import.meta.url));
@@ -74,7 +75,12 @@ export function registrarPago({ facturaNumero, metodo, valor } = {}, comprobante
       ip
     );
 
-    // 2) El pago, encadenado al anterior.
+    // 2) Huella SHA-256 del archivo del comprobante (integridad/comprobantes.js).
+    const comprobanteSha256 = comprobante
+      ? (await sha256Archivo(path.join(CARPETA_COMPROBANTES, path.basename(comprobante)))) ?? ""
+      : "";
+
+    // 3) El pago, encadenado al anterior (la huella también queda firmada).
     const ultimo = await Pago.findOne({}, { hash: 1 }).sort({ numero: -1 }).lean();
     const pago = await Pago.create(
       encadenar(
@@ -85,6 +91,7 @@ export function registrarPago({ facturaNumero, metodo, valor } = {}, comprobante
           metodo,
           valor: monto,
           comprobante: comprobante ?? "",
+          comprobanteSha256,
           fecha: new Date(),
           idTxn: resultado.transaccion.idTxn,
         },

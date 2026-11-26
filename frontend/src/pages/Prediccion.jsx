@@ -231,6 +231,8 @@ export default function Prediccion() {
         </div>
       </div>
 
+      {datos.simpleStatistics && <ComparacionSimpleStatistics manual={datos} ss={datos.simpleStatistics} />}
+
       <details className="panel detalles">
         <summary>Ver los 30 puntos históricos y el error de cada uno</summary>
         <div className="tabla-contenedor tabla-scroll">
@@ -259,6 +261,74 @@ export default function Prediccion() {
         </div>
       </details>
     </section>
+  );
+}
+
+/**
+ * Proyecto final: la misma predicción de demanda con Simple Statistics
+ * (linearRegression + rSquared), al lado de la versión hecha a mano.
+ * Si coinciden, una valida a la otra.
+ */
+function ComparacionSimpleStatistics({ manual, ss }) {
+  const filas = [
+    ["Pendiente m", manual.m, ss.m, ss.comparacion.diferencias.m],
+    ["Intercepto b", manual.b, ss.b, ss.comparacion.diferencias.b],
+    ["R²", manual.r2, ss.r2, ss.comparacion.diferencias.r2],
+  ];
+  return (
+    <div className="panel">
+      <div className="panel-cabecera">
+        <h2>Demanda con Simple Statistics</h2>
+        <span className={ss.comparacion.coinciden ? "insignia insignia-procesada" : "insignia insignia-rechazada"}>
+          {ss.comparacion.coinciden ? "✔ Coincide con la versión a mano" : "✘ No coincide"}
+        </span>
+      </div>
+      <p className="texto-suave">
+        La librería <strong>simple-statistics</strong> ajusta la misma recta con <code>linearRegression</code> y mide el
+        ajuste con <code>rSquared</code>. Comparar las dos versiones demuestra que la fórmula hecha a mano está bien
+        aplicada. Las diferencias diminutas vienen solo del redondeo a 4 decimales de la versión a mano.
+      </p>
+      <div className="graficas-dos">
+        <table className="tabla tabla-numeros">
+          <thead>
+            <tr>
+              <th>Valor</th>
+              <th className="derecha">A mano</th>
+              <th className="derecha">Simple Statistics</th>
+              <th className="derecha">Diferencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map(([nombre, a, b, d]) => (
+              <tr key={nombre}>
+                <td>{nombre}</td>
+                <td className="derecha">{decimal(a, 4)}</td>
+                <td className="derecha">{decimal(b, 4)}</td>
+                <td className="derecha texto-suave">{decimal(d, 6)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table className="tabla tabla-numeros">
+          <thead>
+            <tr>
+              <th>Desde hoy</th>
+              <th className="derecha">A mano</th>
+              <th className="derecha">Simple Statistics</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ss.predicciones.map((p, i) => (
+              <tr key={p.dias}>
+                <td>+{p.dias} días</td>
+                <td className="derecha">{decimal(manual.predicciones[i]?.pedidosEstimados, 1)}</td>
+                <td className="derecha">{decimal(p.pedidosEstimados, 1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

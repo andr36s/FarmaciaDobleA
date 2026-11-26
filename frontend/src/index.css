@@ -870,3 +870,60 @@ a { color: inherit; }
 .barra-prob.alta > span { background: var(--rojo); }
 .fila-formulario-ancha { display: flex; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
 .fila-formulario-ancha .etiqueta-campo { flex: 1 1 320px; }
+
+/* ── Navegación por criterios del docente y barra "¿Cómo funciona?" ── */
+/* Un color por criterio (mismas variables que .act-n, así reusa sus estilos). */
+.crit-algoritmos { --act: #3b82f6; --act-rgb: 59 130 246; --act-claro: #bfdbfe; --act-oscuro: #1d4ed8; }
+.crit-ia { --act: #8b5cf6; --act-rgb: 139 92 246; --act-claro: #ddd6fe; --act-oscuro: #6d28d9; }
+.crit-operativos { --act: #10b981; --act-rgb: 16 185 129; --act-claro: #a7f3d0; --act-oscuro: #047857; }
+.crit-integridad { --act: #f59e0b; --act-rgb: 245 158 11; --act-claro: #fde68a; --act-oscuro: #92400e; }
+.crit-limpieza { --act: #0891b2; --act-rgb: 8 145 178; --act-claro: #a5f3fc; --act-oscuro: #0e7490; }
+.crit-bd { --act: #64748b; --act-rgb: 100 116 139; --act-claro: #cbd5e1; --act-oscuro: #334155; }
+
+.como-funciona {
+  margin: -0.6rem 0 1.2rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid rgb(var(--act-rgb) / 35%);
+  border-radius: 10px;
+  background: rgb(var(--act-rgb) / 6%);
+}
+.cf-fila { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; }
+.cf-miga { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0; font-size: 0.85rem; color: var(--texto-suave); }
+.cf-miga strong { color: var(--act-oscuro); }
+.cf-boton {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.3rem 0.8rem; border: 1px solid rgb(var(--act-rgb) / 50%); border-radius: 999px;
+  background: var(--blanco); color: var(--act-oscuro); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+}
+.cf-boton:hover { background: rgb(var(--act-rgb) / 12%); }
+.cf-boton:focus-visible { outline: 3px solid rgb(var(--act-rgb) / 40%); outline-offset: 2px; }
+.cf-boton[aria-expanded="true"] .banner-flecha { transform: rotate(180deg); }
+.cf-cuerpo { margin-top: 0.7rem; padding-top: 0.7rem; border-top: 1px solid rgb(var(--act-rgb) / 25%); animation: aparecer 0.25s ease; font-size: 0.9rem; }
+.cf-cuerpo h3 { margin: 0 0 0.35rem; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--act-oscuro); }
+.cf-cuerpo ol, .cf-cuerpo ul { margin: 0 0 0.8rem; padding-left: 1.2rem; display: grid; gap: 0.25rem; }
+.cf-cuerpo p { margin: 0 0 0.8rem; }
+.cf-resumen { font-weight: 600; color: var(--tinta); }
+.cf-columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 1.6rem; }
+.cf-codigo { list-style: none; padding-left: 0 !important; }
+.cf-codigo code { background: var(--blanco); border: 1px solid var(--borde); border-radius: 6px; padding: 0.05rem 0.4rem; font-size: 0.8rem; }
+.cf-codigo span { color: var(--texto-suave); }
+.cf-pregunta { padding: 0.6rem 0.8rem; border-radius: 8px; background: var(--blanco); border-left: 3px solid var(--act); }
+.cf-pregunta p { margin: 0.15rem 0; }
+
+/* Inicio: barra de peso del criterio y tabla de requisitos */
+.criterio-peso { height: 6px; border-radius: 999px; background: rgb(var(--act-rgb) / 15%); overflow: hidden; }
+.criterio-peso > span { display: block; height: 100%; background: var(--act); }
+.requisito-codigo { font-weight: 700; white-space: nowrap; }
+.enlaces-requisito { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+/* Guía de la demo */
+.guia-pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8rem; }
+.guia-paso { display: grid; grid-template-columns: auto 1fr auto; gap: 0.4rem 1rem; align-items: start; }
+.guia-numero {
+  width: 2rem; height: 2rem; border-radius: 50%; display: grid; place-items: center;
+  background: var(--act); color: var(--blanco); font-weight: 700;
+}
+.guia-paso h3 { margin: 0; font-size: 1rem; }
+.guia-paso p { margin: 0.2rem 0 0; color: var(--texto-suave); font-size: 0.9rem; }
+.guia-paso ul { margin: 0.3rem 0 0; padding-left: 1.1rem; font-size: 0.9rem; }
+@media (max-width: 640px) { .guia-paso { grid-template-columns: auto 1fr; } .guia-paso > .chip-pagina { grid-column: 2; justify-self: start; } }

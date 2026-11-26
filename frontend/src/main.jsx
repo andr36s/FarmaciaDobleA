@@ -1,3 +1,6 @@
+// ── Punto de entrada del frontend ────────────────────────────────
+// Monta React con el enrutador y el contexto de sesión (AuthProvider).
+
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";

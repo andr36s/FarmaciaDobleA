@@ -22,7 +22,7 @@ El proyecto cubre tres actividades del curso. En el frontend, cada página lleva
 | **2** | Estructuras de datos: cola, pila, grafo y Dijkstra; distancias y gasolina de cada entrega | Despacho, Mapa, Pedidos | `backend/src/estructuras/` (`Cola.js`, `Pila.js`, `Grafo.js`, `dijkstra.js`), `backend/src/servicios/despacho.js`, `combustible.js`, `backend/src/seed/fijos.js`, `frontend/src/pages/Despacho.jsx`, `Mapa.jsx`, `Pedidos.jsx`, `frontend/src/components/GrafoSVG.jsx` |
 | **3** | Técnicas de resolución: ventana deslizante, firma HMAC-SHA256 y detección de fraude | Transacciones, Seguridad | `backend/src/estructuras/VentanaDeslizante.js`, `backend/src/utils/hashTransaccion.js`, `backend/src/servicios/transacciones.js`, `backend/src/models/Transaccion.js`, `Anomalia.js`, `backend/src/seed/seedTransacciones.js`, `frontend/src/pages/Transacciones.jsx`, `Seguridad.jsx` |
 
-Las pruebas de cada actividad están en `backend/test/` (ver [Pruebas](#pruebas)). La guía para la sustentación está en [`docs/SUSTENTACION.md`](docs/SUSTENTACION.md).
+Las pruebas de cada actividad están en `backend/test/` (ver [Pruebas](#pruebas)). La guía para la sustentación está en [`docs/SUSTENTACION.md`](docs/SUSTENTACION.md). El análisis experimental (tiempos, pendientes log-log y la optimización medida) está en [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
 
 ## Tecnologías
 
@@ -40,25 +40,33 @@ FarmaciaDobleA/
 ├── backend/
 │   ├── src/
 │   │   ├── config/        db.js (conexión), parametros.js (variables y valores por defecto)
-│   │   ├── models/        Producto, Cliente, Pedido, Entrega, Nodo, Arista, Config, Transaccion, Anomalia
-│   │   ├── seed/          fijos.js, seed.js (farmacia) y seedTransacciones.js (pagos)
-│   │   ├── estructuras/   Cola, Pila, Grafo, dijkstra, VentanaDeslizante
-│   │   ├── algoritmos/    busqueda, totales, recursivo, generador, benchmark
-│   │   ├── analisis/      progresion, regresion
-│   │   ├── servicios/     combustible, despacho (cola + pila + Dijkstra), transacciones (fraude)
-│   │   ├── routes/        rutas de la API
+│   │   ├── models/        esquemas de MongoDB (Pedido, Factura, Pago, Usuario, Transaccion…)
+│   │   ├── seed/          datos de prueba: fijos, seed (farmacia) y seedTransacciones (pagos)
+│   │   ├── estructuras/   hechas a mano: Cola, Pila, Grafo, dijkstra, VentanaDeslizante
+│   │   ├── algoritmos/    búsquedas, ordenamientos, ranking, benchmarks, datosSistema
+│   │   ├── analisis/      progresión, regresión, demanda (Simple Statistics), perfilUsuario
+│   │   ├── servicios/     despacho (cola + pila + Dijkstra), transacciones (fraude), combustible
+│   │   ├── operacion/     usuarios, tokens (JWT), catálogo, inventario, facturas, pagos
+│   │   ├── integridad/    cadena (hash encadenado) y comprobantes (SHA-256 del archivo)
+│   │   ├── calidad/       reglas y limpieza de datos
+│   │   ├── ia/            características y cliente del microservicio de IA
+│   │   ├── middlewares/   autenticar (JWT) y autorizar (rol)
+│   │   ├── routes/        rutas de la API (una por módulo)
 │   │   ├── utils/         errorHttp, fechas, hashTransaccion (HMAC-SHA256)
 │   │   ├── app.js         Express: middlewares, rutas y manejo de errores
 │   │   └── server.js      punto de entrada
-│   └── test/              pruebas unitarias (*.test.js)
+│   └── test/              pruebas (*.test.js), una por módulo
 ├── frontend/
 │   └── src/
-│       ├── api/cliente.js axios apuntando a http://localhost:3000/api
-│       ├── components/    Layout (sidebar), Tarjeta, GrafoSVG, BannerActividad
-│       ├── pages/         Inicio, Despacho, Pedidos, Mapa, Analisis, Fidelizacion, Prediccion,
-│       │                  Transacciones, Seguridad
-│       └── utils/         formato, graficas (colores de recharts), fraude (textos), actividades
-└── docs/SUSTENTACION.md
+│       ├── rutas.js       ÚNICA lista de páginas, menú y roles
+│       ├── api/           cliente.js (axios), operacion.js e inteligencia.js
+│       ├── auth/          AuthContext (sesión y token)
+│       ├── components/    Layout (menú), RutaProtegida, Tarjeta, GrafoSVG, BannerActividad
+│       ├── pages/         una página por módulo (operacion/ = Catálogo, Facturas, Pagos, Usuarios)
+│       └── utils/         formato, graficas, fraude, actividades
+├── ml/                    microservicio de IA en Python (Keras + FastAPI)
+└── docs/                  CONTRATOS (API y permisos), BENCHMARK (análisis experimental),
+                           SUSTENTACION (guía para explicar el proyecto)
 ```
 
 ## Requisitos
@@ -179,7 +187,7 @@ Desde `backend/`:
 npm test
 ```
 
-Ejecuta 118 pruebas con el runner nativo de Node. Solo 6 (la integración de `transacciones.test.js`) usan MongoDB; si no está disponible, esas se omiten y el resto corre igual:
+Ejecuta 143 pruebas con el runner nativo de Node. Solo 6 (la integración de `transacciones.test.js`) usan MongoDB; si no está disponible, esas se omiten y el resto corre igual:
 
 | Archivo | Qué verifica |
 |---|---|
@@ -192,6 +200,10 @@ Ejecuta 118 pruebas con el runner nativo de Node. Solo 6 (la integración de `tr
 | `totales.test.js` | Total iterativo y recursivo (2n − 1 llamadas, sin desbordar la pila con 200.000), benchmark contra valores teóricos |
 | `progresion.test.js` | Semanas 21, 36 y 60; fórmulas cerradas contra recorrido semana a semana |
 | `regresion.test.js` | Recta perfecta, ejemplo calculado a mano, validaciones |
+| `demanda.test.js` | Demanda con Simple Statistics (`linearRegression`, `rSquared`): misma recta que la versión a mano |
+| `calidadCategorias.test.js` | Categorías mal escritas (se normalizan), duplicadas (se fusionan), sin nombre (manual) y texto de categoría de cada producto |
+| `integridad.test.js` | Cadena de pedidos (alterar ítems, borrar, cambios no firmados), huella SHA-256 del comprobante: alterado, faltante y reutilizado |
+| `datosSistema.test.js` | Búsqueda lineal por ID, suma de ventas, conteo por cliente O(n²) vs O(n) (mismo resultado), orden por fecha estable y ≤ n·log₂ n |
 | `VentanaDeslizante.test.js` | agregar → limpiar → contar, deslizamiento, una ventana por usuario, inserción en orden |
 | `hashTransaccion.test.js` | JSON canónico, HMAC-SHA256, hash correcto contra datos alterados |
 | `transacciones.test.js` | Las tres reglas de fraude, franjas horarias e integración con MongoDB (ver [Pruebas del módulo](#pruebas-del-módulo)) |
@@ -225,7 +237,10 @@ Otros comandos:
 | GET | `/grafo/ruta/:destino` | Camino más corto desde la sede, todas las distancias y operaciones |
 | GET | `/analisis/benchmark?n=10,100,1000,10000` | Operaciones de cada algoritmo para cada n (máx. 200.000) |
 | GET | `/analisis/progresion?a1=2&d=2&limites=42,72,120` | Semanas en que se alcanza cada límite |
-| GET | `/analisis/regresion?dias=2,5,7` | Recta de regresión y predicciones |
+| GET | `/analisis/regresion?dias=2,5,7` | Recta de regresión y predicciones (a mano y con Simple Statistics, campo `simpleStatistics`) |
+| GET | `/analisis/buscar?tipo=…&id=` (tipo: `pedido`, `factura` o `transaccion`) | Búsqueda lineal por ID con comparaciones contadas |
+| GET | `/analisis/datos` | Suma de ventas, conteo por cliente y pedidos ordenados por fecha (merge sort) |
+| GET | `/analisis/optimizacion?n=1000,2000,5000,10000` | Conteo por cliente antes O(n²) vs. después O(n), en ms y operaciones |
 | GET / PUT | `/config` | Rendimiento de la moto (km/L), precio del litro y sede |
 | GET | `/clientes`, `/productos` | Catálogos para el formulario de pedidos |
 
@@ -332,12 +347,18 @@ El primer comando corre todo el proyecto; el segundo, solo las pruebas de este m
 
 Reparto y contratos entre Gómez (operación, integridad, base de datos) y Solorzano (algoritmos, IA, limpieza): [`docs/CONTRATOS.md`](docs/CONTRATOS.md).
 
+### Cómo recorrer la app
+- **Inicio** es el mapa del proyecto: una tarjeta por criterio de evaluación del docente (con su peso) y la tabla «requisito → dónde se ve».
+- El **menú** está agrupado por esos criterios (Operación 15 %, Algoritmos 30 %, IA 30 %, Limpieza 10 %, Integridad 10 %).
+- Arriba de cada página, la barra **«¿Cómo funciona?»** dice a qué criterio pertenece y, al desplegarla, explica el proceso, la complejidad, dónde está el código y la pregunta probable del profesor. Los textos están en `frontend/src/utils/explicaciones.js`.
+- **Guía de la demo** (`/guia`): el recorrido de la sustentación paso a paso, con qué hacer y qué decir.
+
 ### Roles y permisos
 El backend hace cumplir la matriz de `CONTRATOS.md §3` con dos middlewares: `autenticar` (valida el JWT y que el usuario siga activo) y `autorizar(...roles)`. El menú solo muestra lo que el rol puede ver.
 
 | | Admin | Empleado | Cliente |
 |---|---|---|---|
-| Pedidos | todos | crea para cualquier cliente (canal tienda, teléfono o domicilio) | los suyos, canal web; cancela si sigue pendiente |
+| Pedidos | todos | crea para cualquier cliente (canal tienda/presencial, teléfono, domicilio o app) | los suyos, canal web o app; cancela si sigue pendiente |
 | Catálogo | CRUD | ajusta stock | ve |
 | Facturas | todas; anula cualquiera | genera; anula las suyas con motivo | ve las suyas |
 | Pagos | ve todos | registra pagos en tienda | paga las suyas con comprobante |
@@ -350,12 +371,13 @@ El backend hace cumplir la matriz de `CONTRATOS.md §3` con dos middlewares: `au
 - **Inventario:** crear un pedido descuenta el stock con un `$inc` condicionado (`stock ≥ cantidad`), atómico; si no alcanza responde **409** y no descuenta nada. Cancelar devuelve el stock. Una venta de **tienda** queda entregada y no entra a la cola.
 - **Facturas:** subtotal = total del pedido; IVA = 19 % × (subtotal − descuento); consecutivo atómico (`Contador`).
 - **Pagos:** multipart con el comprobante (PNG, JPG, WEBP o PDF, máx. 2 MB, en `backend/uploads/`). Cada pago crea una **transacción firmada** que pasa por las reglas de fraude y por la IA.
-- **Integridad:** facturas y pagos forman dos cadenas: `hash = HMAC-SHA256(llave, campos + hashAnterior)`. La página **Integridad** recorre la cadena y señala el primer eslabón roto. Para probarlo, en `mongosh`: `use farmaciadoblea` y `db.facturas.updateOne({ numero: 10 }, { $inc: { total: 1000 } })`; luego “Verificar cadenas”. Se deshace con `$inc: { total: -1000 }`.
+- **Integridad:** pedidos, facturas y pagos forman tres cadenas: `hash = HMAC-SHA256(llave, campos + hashAnterior)`. Cada pago guarda además la huella **SHA-256 del archivo del comprobante** (firmada en la cadena). La página **Integridad** recorre las cadenas, señala el primer eslabón roto y detecta comprobantes alterados, faltantes o reutilizados en varios pagos. Para probarlo, en `mongosh`: `use farmaciadoblea` y `db.facturas.updateOne({ numero: 10 }, { $inc: { total: 1000 } })`; luego “Verificar cadenas”. Se deshace con `$inc: { total: -1000 }`.
 
 ### Inteligencia (Solorzano)
 - **Benchmark:** burbuja, inserción, merge sort, quick sort y conteo hechos a mano; mediana de hasta 5 corridas en ms y operaciones contadas; gráfica en escala logarítmica. **Ranking** de productos con conteo en un `Map` y top-k con un montículo de mínimos.
 - **Perfiles (Simple Statistics):** media, desviación, cuartiles, IQR y límites de Tukey de los montos de cada usuario; tasas de anulación y descuento; score de riesgo 0–100. Alertas `ATIPICO_MONTO` y `ANULACIONES_EXCESIVAS`.
-- **Calidad:** revisa clientes, productos, usuarios, transacciones y pedidos (vacíos, formato, duplicados, rangos, normalización). El admin ejecuta la limpieza: corrige lo corregible y deja los rechazados para revisión manual. El seed incluye a propósito 9 clientes y 12 transacciones con errores.
+- **Calidad:** revisa clientes, **categorías**, productos, usuarios, transacciones y pedidos (vacíos, formato, duplicados, rangos, normalización). Las categorías duplicadas escritas distinto ("ANTIALERGICOS" / "Antialérgicos") se **fusionan**: sus productos pasan a la original. El admin ejecuta la limpieza: corrige lo corregible y deja los rechazados para revisión manual. El seed incluye a propósito 9 clientes, 4 categorías y 12 transacciones con errores.
+- **Canales:** tienda (presencial, se entrega en el mostrador), web, app (aplicación móvil del cliente), teléfono y domicilio. Los cuatro últimos entran a la cola de despacho.
 - **Modelo de IA (`ml/`):** red Keras (Normalization → 32 → 16 → 1) sobre 22 características (monto, hora, método, canal, firma, ráfagas en 3 s / 1 h / 24 h, z del monto, IP nueva). Se entrena con 20.000 transacciones sintéticas y el umbral se elige maximizando F1. Cada transacción nueva se clasifica en segundo plano; si es fraude se crea la anomalía `IA_FRAUDE`. Si el servicio está apagado, las reglas siguen funcionando. **Reentrenar** (admin) suma las transacciones reales etiquetadas por las reglas.
 - **Panel:** ventas de hoy y de la semana, por canal, alertas abiertas, cola de despacho; el admin ve además calidad, último benchmark y métricas del modelo.
 
@@ -369,7 +391,7 @@ El backend hace cumplir la matriz de `CONTRATOS.md §3` con dos middlewares: `au
 | PATCH | `/pedidos/:codigo/cancelar` | dueño del pedido o personal |
 | GET, POST · GET · PATCH | `/facturas` · `/facturas/:numero` · `/facturas/:numero/anular` `{ motivo }` | según rol |
 | GET, POST · GET · GET | `/pagos` · `/pagos/:numero` · `/pagos/:numero/comprobante` | según rol |
-| GET | `/integridad/verificar?coleccion=facturas\|pagos` | admin |
+| GET · GET | `/integridad/verificar?coleccion=pedidos\|facturas\|pagos` · `/integridad/comprobantes` | admin |
 | GET | `/analisis/tiempos?n=` · `/analisis/ranking?k=&dias=` | personal |
 | GET | `/perfiles/usuarios` · `/perfiles/usuarios/:email` · `/perfiles/alertas` | personal |
 | GET · POST | `/calidad` · `/calidad/limpiar` | personal · admin |

@@ -38,6 +38,7 @@ const CANALES_HISTORICOS = [
   { value: "domicilio", weight: 5 },
   { value: "tienda", weight: 3 },
   { value: "web", weight: 2 },
+  { value: "app", weight: 2 },
   { value: "telefono", weight: 1 },
 ];
 
@@ -264,6 +265,7 @@ async function generarFacturasYPagos(pedidos, usuarios) {
         metodo: faker.helpers.weightedArrayElement(METODOS_SEED),
         valor: factura.total,
         comprobante: "",
+        comprobanteSha256: "", // igual al valor por defecto del modelo: lo firmado = lo guardado
         fecha: new Date(fecha.getTime() + aleatorio(0, 10) * 60 * 1000),
         idTxn: null,
       },
@@ -310,6 +312,29 @@ function clientesSucios(clientes) {
   return sucios.map((c, i) => ({ codigo: base + i + 1, ...c }));
 }
 
+/**
+ * Categorías inconsistentes para el módulo de Calidad: nombres mal escritos,
+ * una duplicada que ya tiene un producto, otra duplicada vacía y una sin
+ * nombre útil. Además un producto con el texto de categoría desactualizado.
+ * Se insertan con la colección directa (Categoria.collection): el esquema
+ * haría trim al guardar y ocultaría justamente el error que se quiere sembrar.
+ */
+async function categoriasSucias() {
+  const sucias = [
+    { nombre: "  vitaminas y   SUPLEMENTOS " }, // mal escrita → se normaliza
+    { nombre: "ANTIALERGICOS" }, // = "Antialérgicos" sin tilde → se fusiona
+    { nombre: "primeros auxilios " }, // = "Primeros auxilios" → se fusiona
+    { nombre: "x" }, // sin nombre útil → revisión manual
+  ].map((c) => ({ ...c, descripcion: "", activa: true }));
+  const { insertedIds } = await Categoria.collection.insertMany(sucias);
+
+  // Alguien clasificó un antialérgico en la categoría duplicada…
+  await Producto.updateOne({ categoria: "Antialérgicos" }, { categoriaId: insertedIds[1], categoria: "ANTIALERGICOS" });
+  // …y otro producto quedó con el texto de su categoría mal escrito.
+  await Producto.updateOne({ categoria: "Vitaminas" }, { categoria: "vitaminas" });
+  return sucias.length;
+}
+
 async function ejecutarSeed() {
   await conectarDB();
 
@@ -329,6 +354,7 @@ async function ejecutarSeed() {
       stock: aleatorio(STOCK_MIN, STOCK_MAX),
     }))
   );
+  const categoriasConErrores = await categoriasSucias();
   await Nodo.insertMany(NODOS);
   await Arista.insertMany(ARISTAS);
   await Config.create(CONFIG_POR_DEFECTO);
@@ -337,7 +363,14 @@ async function ejecutarSeed() {
   const clientes = generarClientes();
   await Cliente.insertMany(clientes);
 
-  const { pedidos, pedidosPorDia } = generarPedidos(clientes);
+  const { pedidos: sinFirmar, pedidosPorDia } = generarPedidos(clientes);
+  // Cadena de hashes de pedidos, en orden de código (integridad/cadena.js).
+  let hashPedido = HASH_INICIAL;
+  const pedidos = sinFirmar.map((p) => {
+    const firmado = encadenar("pedidos", p, hashPedido);
+    hashPedido = firmado.hash;
+    return firmado;
+  });
   await Pedido.insertMany(pedidos);
   const sucios = clientesSucios(clientes);
   await Cliente.insertMany(sucios);
@@ -362,7 +395,7 @@ async function ejecutarSeed() {
   console.log(`  • Pendientes hoy:  ${pendientes} (llenan la cola)`);
   console.log(`Códigos:             ${pedidos[0].codigo} a ${pedidos.at(-1).codigo}`);
   console.log(`Pedidos por día:     ${pedidosPorDia.join(", ")} (hoy incluye los pendientes)`);
-  console.log(`Categorías:          ${categoriaPorNombre.size}`);
+  console.log(`Categorías:          ${categoriaPorNombre.size} + ${categoriasConErrores} con errores (para Calidad)`);
   console.log(
     `Usuarios demo:       ${usuarios.length} (${porRol("admin")} admin, ` +
       `${porRol("empleado")} empleados, ${porRol("cliente")} clientes; claves en docs/CONTRATOS.md)`

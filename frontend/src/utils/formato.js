@@ -33,3 +33,14 @@ export const hora = (valor) =>
 
 /** Espera ms milisegundos (para dar tiempo a las animaciones). */
 export const esperar = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
+
+// Nombre legible de cada módulo de Calidad (el backend usa ids sin tildes).
+const NOMBRES_MODULO = {
+  clientes: "Clientes",
+  categorias: "Categorías",
+  productos: "Productos",
+  usuarios: "Usuarios",
+  transacciones: "Transacciones",
+  pedidos: "Pedidos",
+};
+export const nombreModulo = (modulo) => NOMBRES_MODULO[modulo] ?? modulo;

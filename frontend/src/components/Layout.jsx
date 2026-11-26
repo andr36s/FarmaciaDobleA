@@ -1,9 +1,14 @@
+// ── Estructura de la app: menú lateral + página actual ───────────
+// El menú sale de rutas.js y solo muestra lo que el rol del usuario puede ver.
+// También indica si la API está conectada.
+
 import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { obtenerSalud } from "../api/cliente.js";
 import { actividadDeRuta } from "../utils/actividades.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { RUTAS, SECCIONES } from "../rutas.js";
+import ComoFunciona from "./ComoFunciona.jsx";
 
 const INTERVALO_SALUD_MS = 15000;
 
@@ -11,6 +16,7 @@ const INTERVALO_SALUD_MS = 15000;
 export default function Layout() {
   const [conectado, setConectado] = useState(null); // null = comprobando
   const { usuario, tieneRol, cerrarSesion } = useAuth();
+  const personal = tieneRol("admin", "empleado");
 
   // Menú: solo las páginas que el rol del usuario puede ver, agrupadas por sección.
   const visibles = RUTAS.filter((r) => tieneRol(...r.roles));
@@ -47,7 +53,8 @@ export default function Layout() {
         <nav className="menu">
           {secciones.map((s) => (
             <div key={s.id} className="menu-seccion">
-              <span className="menu-seccion-titulo">{s.titulo}</span>
+              {/* El cliente no necesita el peso de cada criterio: solo el nombre. */}
+              <span className="menu-seccion-titulo">{personal ? s.titulo : s.titulo.split(" · ")[0]}</span>
               {s.rutas.map((e) => {
                 const actividad = actividadDeRuta(e.path); // null si no es de las Actividades 1–3
                 return (
@@ -88,6 +95,8 @@ export default function Layout() {
       </aside>
 
       <main className="contenido">
+        {/* Dónde estás y cómo funciona la página (solo personal: es para explicar el sistema). */}
+        {personal && <ComoFunciona />}
         <Outlet />
       </main>
     </div>

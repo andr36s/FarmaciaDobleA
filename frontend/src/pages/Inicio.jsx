@@ -1,7 +1,12 @@
-// ── Inicio: mapa del proyecto por actividad académica ────────────
+// ── Inicio: mapa del proyecto final ──────────────────────────────
+// Personal: una tarjeta por criterio de evaluación del docente (con su peso y
+// sus páginas), la tabla "requisito → dónde se ve" y las actividades
+// anteriores. Cliente: accesos a sus pedidos, catálogo, facturas y pagos.
 
 import { Link } from "react-router-dom";
 import { ACTIVIDADES } from "../utils/actividades.js";
+import { CRITERIOS, REQUISITOS_DOCENTE } from "../utils/criterios.js";
+import { RUTAS } from "../rutas.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 // Lo que puede hacer un cliente (no ve las páginas de las actividades).
@@ -46,35 +51,105 @@ export default function Inicio() {
     );
   }
 
+  // Nombre e icono de cada ruta que este usuario puede abrir.
+  const pagina = (ruta) => RUTAS.find((r) => r.path === ruta && tieneRol(...r.roles));
+  const enlace = (ruta) => {
+    const p = pagina(ruta);
+    return p ? (
+      <Link key={ruta} to={ruta} className="chip-pagina">
+        {p.icono} {p.etiqueta}
+      </Link>
+    ) : null;
+  };
+
   return (
     <section>
       <header className="encabezado">
         <div>
-          <h1>FarmaciaDobleA — Mapa del Proyecto</h1>
-          <p className="texto-suave">Programación Avanzada · Institución Universitaria Pascual Bravo</p>
+          <h1>FarmaciaDobleA — Mapa del proyecto final</h1>
+          <p className="texto-suave">
+            Plataforma que recibe, valida, analiza, clasifica y predice las operaciones de una farmacia: pedidos, facturas,
+            pagos y transacciones.
+          </p>
         </div>
+        <Link to="/guia" className="boton boton-primario">🎤 Guía de la demo</Link>
       </header>
 
+      <p className="texto-suave">
+        El menú está ordenado por los <strong>criterios de evaluación</strong> del docente. En cada página, la barra de
+        arriba dice a qué criterio pertenece y el botón <strong>«¿Cómo funciona?»</strong> explica el proceso, la
+        complejidad y dónde está el código.
+      </p>
+
       <div className="mapa-proyecto">
-        {Object.values(ACTIVIDADES).map((a) => (
-          <article key={a.numero} className={`actividad-tarjeta act-${a.numero}`}>
+        {CRITERIOS.map((c) => (
+          <article key={c.id} className={`actividad-tarjeta crit-${c.id}`}>
             <div className="actividad-cabecera">
-              <span className="actividad-icono" aria-hidden="true">{a.icono}</span>
+              <span className="actividad-icono" aria-hidden="true">{c.icono}</span>
               <div>
-                <span className="actividad-numero">Actividad {a.numero}</span>
-                <h2>{a.nombre}</h2>
+                <span className="actividad-numero">{c.peso} % de la nota</span>
+                <h2>{c.nombre}</h2>
               </div>
             </div>
-            <p>{a.descripcion}</p>
-            <nav className="actividad-paginas" aria-label={`Páginas de la actividad ${a.numero}`}>
-              {a.paginas.map((p) => (
-                <Link key={p.ruta} to={p.ruta} className="chip-pagina">
-                  {p.texto} →
-                </Link>
-              ))}
-            </nav>
+            <div className="criterio-peso" aria-hidden="true">
+              <span style={{ width: `${(c.peso / 30) * 100}%` }} />
+            </div>
+            <p>{c.resumen}</p>
+            {c.paginas.length > 0 && (
+              <nav className="actividad-paginas" aria-label={`Páginas de ${c.nombre}`}>
+                {c.paginas.map(enlace)}
+              </nav>
+            )}
           </article>
         ))}
+      </div>
+
+      <div className="panel">
+        <h2>Requisitos del docente y dónde se ven</h2>
+        <div className="tabla-contenedor">
+          <table className="tabla">
+            <thead>
+              <tr>
+                <th>Requisito</th>
+                <th>Qué pide</th>
+                <th>Dónde se muestra</th>
+              </tr>
+            </thead>
+            <tbody>
+              {REQUISITOS_DOCENTE.map((r) => (
+                <tr key={r.codigo}>
+                  <td className="requisito-codigo">{r.codigo}</td>
+                  <td>{r.texto}</td>
+                  <td>
+                    <div className="enlaces-requisito">{r.paginas.map(enlace)}</div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="panel">
+        <h2>Actividades anteriores</h2>
+        <p className="texto-suave">El proyecto final se construyó sobre las tres actividades del semestre; sus páginas llevan el chip «Act n».</p>
+        <div className="mapa-proyecto">
+          {Object.values(ACTIVIDADES).map((a) => (
+            <article key={a.numero} className={`actividad-tarjeta act-${a.numero}`}>
+              <div className="actividad-cabecera">
+                <span className="actividad-icono" aria-hidden="true">{a.icono}</span>
+                <div>
+                  <span className="actividad-numero">Actividad {a.numero}</span>
+                  <h2>{a.nombre}</h2>
+                </div>
+              </div>
+              <p>{a.descripcion}</p>
+              <nav className="actividad-paginas" aria-label={`Páginas de la actividad ${a.numero}`}>
+                {a.paginas.map((p) => enlace(p.ruta))}
+              </nav>
+            </article>
+          ))}
+        </div>
       </div>
 
       <div className="panel">

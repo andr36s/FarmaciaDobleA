@@ -1,3 +1,7 @@
+// ── Rutas de pedidos: /api/pedidos ────────────────────────────────
+// Listar, buscar por código (lineal vs. binaria, contando comparaciones),
+// crear y cancelar. El cliente solo ve y crea los suyos.
+
 import { Router } from "express";
 import Pedido from "../models/Pedido.js";
 import * as despacho from "../servicios/despacho.js";
@@ -65,7 +69,7 @@ router.get("/buscar/:codigo", autorizar("admin", "empleado"), async (req, res) =
 });
 
 // POST /api/pedidos  body: { clienteCodigo, canal?, items: [{ productoCodigo, cantidad }] }
-// El cliente no elige clienteCodigo ni canal: se toman de su sesión ("web").
+// El cliente no elige clienteCodigo: se toma de su sesión. Su canal es "web" o "app".
 router.post("/", async (req, res) => {
   const resultado = await despacho.crearPedido(req.body, req.usuario);
   res.status(201).json(resultado);

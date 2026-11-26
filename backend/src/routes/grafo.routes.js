@@ -1,3 +1,7 @@
+// ── Rutas del grafo: /api/grafo ───────────────────────────────────
+// Comunas (nodos) y vías (aristas) para dibujar el mapa, y la ruta más corta
+// desde la sede a una comuna calculada con Dijkstra (Actividad 2).
+
 import { Router } from "express";
 import Nodo from "../models/Nodo.js";
 import Arista from "../models/Arista.js";
