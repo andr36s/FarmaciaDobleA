@@ -39,7 +39,7 @@ function metodoCanonico(texto) {
  * Características de UNA transacción dado el historial previo del usuario.
  * @param {object} txn { idTxn, user, date, value, ip, paymentMethod, estado }
  * @param {{ fechas: number[], valores: number[], ips: Set<string> }} previo historial anterior a txn
- * @param {string} canal tienda | web | telefono | domicilio | externo
+ * @param {string} canal tienda | web | app | telefono | domicilio | externo
  */
 export function caracteristicasDe(txn, previo, canal = "externo") {
   const fecha = new Date(txn.date);

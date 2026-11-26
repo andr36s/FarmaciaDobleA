@@ -180,7 +180,7 @@ Desde `backend/`:
 npm test
 ```
 
-Ejecuta 138 pruebas con el runner nativo de Node. Solo 6 (la integración de `transacciones.test.js`) usan MongoDB; si no está disponible, esas se omiten y el resto corre igual:
+Ejecuta 143 pruebas con el runner nativo de Node. Solo 6 (la integración de `transacciones.test.js`) usan MongoDB; si no está disponible, esas se omiten y el resto corre igual:
 
 | Archivo | Qué verifica |
 |---|---|
@@ -194,6 +194,7 @@ Ejecuta 138 pruebas con el runner nativo de Node. Solo 6 (la integración de `tr
 | `progresion.test.js` | Semanas 21, 36 y 60; fórmulas cerradas contra recorrido semana a semana |
 | `regresion.test.js` | Recta perfecta, ejemplo calculado a mano, validaciones |
 | `demanda.test.js` | Demanda con Simple Statistics (`linearRegression`, `rSquared`): misma recta que la versión a mano |
+| `calidadCategorias.test.js` | Categorías mal escritas (se normalizan), duplicadas (se fusionan), sin nombre (manual) y texto de categoría de cada producto |
 | `integridad.test.js` | Cadena de pedidos (alterar ítems, borrar, cambios no firmados), huella SHA-256 del comprobante: alterado, faltante y reutilizado |
 | `datosSistema.test.js` | Búsqueda lineal por ID, suma de ventas, conteo por cliente O(n²) vs O(n) (mismo resultado), orden por fecha estable y ≤ n·log₂ n |
 | `VentanaDeslizante.test.js` | agregar → limpiar → contar, deslizamiento, una ventana por usuario, inserción en orden |
@@ -344,7 +345,7 @@ El backend hace cumplir la matriz de `CONTRATOS.md §3` con dos middlewares: `au
 
 | | Admin | Empleado | Cliente |
 |---|---|---|---|
-| Pedidos | todos | crea para cualquier cliente (canal tienda, teléfono o domicilio) | los suyos, canal web; cancela si sigue pendiente |
+| Pedidos | todos | crea para cualquier cliente (canal tienda/presencial, teléfono, domicilio o app) | los suyos, canal web o app; cancela si sigue pendiente |
 | Catálogo | CRUD | ajusta stock | ve |
 | Facturas | todas; anula cualquiera | genera; anula las suyas con motivo | ve las suyas |
 | Pagos | ve todos | registra pagos en tienda | paga las suyas con comprobante |
@@ -362,7 +363,8 @@ El backend hace cumplir la matriz de `CONTRATOS.md §3` con dos middlewares: `au
 ### Inteligencia (Solorzano)
 - **Benchmark:** burbuja, inserción, merge sort, quick sort y conteo hechos a mano; mediana de hasta 5 corridas en ms y operaciones contadas; gráfica en escala logarítmica. **Ranking** de productos con conteo en un `Map` y top-k con un montículo de mínimos.
 - **Perfiles (Simple Statistics):** media, desviación, cuartiles, IQR y límites de Tukey de los montos de cada usuario; tasas de anulación y descuento; score de riesgo 0–100. Alertas `ATIPICO_MONTO` y `ANULACIONES_EXCESIVAS`.
-- **Calidad:** revisa clientes, productos, usuarios, transacciones y pedidos (vacíos, formato, duplicados, rangos, normalización). El admin ejecuta la limpieza: corrige lo corregible y deja los rechazados para revisión manual. El seed incluye a propósito 9 clientes y 12 transacciones con errores.
+- **Calidad:** revisa clientes, **categorías**, productos, usuarios, transacciones y pedidos (vacíos, formato, duplicados, rangos, normalización). Las categorías duplicadas escritas distinto ("ANTIALERGICOS" / "Antialérgicos") se **fusionan**: sus productos pasan a la original. El admin ejecuta la limpieza: corrige lo corregible y deja los rechazados para revisión manual. El seed incluye a propósito 9 clientes, 4 categorías y 12 transacciones con errores.
+- **Canales:** tienda (presencial, se entrega en el mostrador), web, app (aplicación móvil del cliente), teléfono y domicilio. Los cuatro últimos entran a la cola de despacho.
 - **Modelo de IA (`ml/`):** red Keras (Normalization → 32 → 16 → 1) sobre 22 características (monto, hora, método, canal, firma, ráfagas en 3 s / 1 h / 24 h, z del monto, IP nueva). Se entrena con 20.000 transacciones sintéticas y el umbral se elige maximizando F1. Cada transacción nueva se clasifica en segundo plano; si es fraude se crea la anomalía `IA_FRAUDE`. Si el servicio está apagado, las reglas siguen funcionando. **Reentrenar** (admin) suma las transacciones reales etiquetadas por las reglas.
 - **Panel:** ventas de hoy y de la semana, por canal, alertas abiertas, cola de despacho; el admin ve además calidad, último benchmark y métricas del modelo.
 

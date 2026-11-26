@@ -138,7 +138,7 @@ El **backend** hace cumplir los permisos; ocultar opciones en el menú es solo c
 | Login, `/auth/yo`, cambiar su contraseña | Sí | Sí | Sí |
 | Usuarios | CRUD; asignar rol; desactivar | Ver y crear clientes | Ver/editar su perfil (nombre, clave), nunca el rol |
 | Categorías e ítems | CRUD | Ver; ajustar stock | Ver catálogo |
-| Pedidos | Ver y gestionar todos | Crear para cualquier cliente (canal tienda/teléfono); ver todos; cambiar estado | Crear los suyos (canal web); ver los suyos; cancelar si sigue pendiente |
+| Pedidos | Ver y gestionar todos | Crear para cualquier cliente (canal tienda/teléfono/domicilio/app); ver todos; cambiar estado | Crear los suyos (canal web o app); ver los suyos; cancelar si sigue pendiente |
 | Despacho y mapa (Dijkstra) | Sí | Sí | No |
 | Facturas | Ver todas; anular cualquiera | Generar; ver; anular las propias con motivo | Ver las suyas |
 | Pagos y comprobantes | Ver todos | Registrar pagos en tienda y adjuntar comprobante | Pagar sus facturas, adjuntar comprobante, ver los suyos |
@@ -176,7 +176,8 @@ Producto  + { categoriaId: ObjectId → Categoria | null, stock: Number ≥ 0 (d
           // "categoria" (texto) se conserva por compatibilidad con las Actividades 1–3
 
 Pedido    + { hash, hashAnterior,   // cadena de pedidos
-              canal: "tienda" | "web" | "telefono" | "domicilio" (default "domicilio"),
+              canal: "tienda" | "web" | "app" | "telefono" | "domicilio" (default "domicilio"),
+              // tienda = presencial (entregado en el mostrador); los demás entran a la cola
               empleadoId: ObjectId → Usuario | null,
               creadoPor:  ObjectId → Usuario | null }
           // crear pedido descuenta stock con $inc condicionado (stock ≥ cantidad); si no alcanza → 409

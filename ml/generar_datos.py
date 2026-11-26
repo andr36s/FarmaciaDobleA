@@ -45,7 +45,7 @@ def normal(rng):
         "hora": hora,
         "diaSemana": int(rng.integers(0, 7)),
         "metodo": rng.choice(METODOS_NORMAL[0], p=METODOS_NORMAL[1]),
-        "canal": rng.choice(CANALES, p=[0.30, 0.20, 0.10, 0.25, 0.15]),
+        "canal": rng.choice(CANALES, p=[0.27, 0.17, 0.12, 0.08, 0.23, 0.13]),
         "firmaValida": bool(rng.random() > 0.003),
         "txn3s": int(rng.random() < 0.03),
         "txn1h": int(rng.poisson(0.4)),

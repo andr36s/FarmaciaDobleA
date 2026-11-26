@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
 import { obtenerResumenPanel } from "../api/inteligencia.js";
 import Tarjeta from "../components/Tarjeta.jsx";
-import { pesos, entero, km } from "../utils/formato.js";
+import { pesos, entero, km, nombreModulo } from "../utils/formato.js";
 import { REJILLA, ejeProps, tooltipProps } from "../utils/graficas.js";
 
 const pct = (v) => `${(v * 100).toLocaleString("es-CO", { maximumFractionDigits: 1 })} %`;
@@ -118,7 +118,7 @@ export default function Panel() {
             <ul className="items">
               {datos.calidad.map((c) => (
                 <li key={c.modulo}>
-                  <span style={{ textTransform: "capitalize" }}>{c.modulo}</span>
+                  <span>{nombreModulo(c.modulo)}</span>
                   <span>
                     {pct(c.validos / Math.max(c.total, 1))} válidos
                     {c.rechazados > 0 && ` · ${c.rechazados} por revisar`}

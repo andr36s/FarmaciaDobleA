@@ -169,12 +169,13 @@ export function estado() {
 
 // Canales que se despachan en moto (entran a la cola). Una venta de "tienda"
 // se entrega en el mostrador: queda 'entregado' y no pasa por Dijkstra.
-const CANALES_CON_ENVIO = ["domicilio", "web", "telefono"];
+const CANALES_CON_ENVIO = ["domicilio", "web", "app", "telefono"];
 
 /** Canal del pedido según quién lo crea (docs/CONTRATOS.md §3). */
 function canalDelPedido(canalPedido, usuario) {
   if (!usuario) return canalPedido ?? "domicilio"; // seed y pruebas sin sesión
-  if (usuario.rol === "cliente") return "web"; // el cliente siempre compra por la web
+  // El cliente compra por la web o por la app móvil (que envía canal: "app").
+  if (usuario.rol === "cliente") return canalPedido === "app" ? "app" : "web";
   const canal = canalPedido ?? "domicilio";
   if (!CANALES.includes(canal)) throw errorHttp(400, `Canal inválido. Use uno de: ${CANALES.join(", ")}`);
   return canal;
@@ -183,7 +184,7 @@ function canalDelPedido(canalPedido, usuario) {
 /**
  * Crea un pedido nuevo, descuenta el stock y, si tiene envío, lo pone al
  * FINAL de la cola.
- *   cliente  → clienteCodigo = el suyo, canal "web"
+ *   cliente  → clienteCodigo = el suyo, canal "web" (o "app" si viene de la app móvil)
  *   personal → cualquier cliente y canal; queda registrado como empleadoId
  * @param {{ clienteCodigo: number, canal?: string, items: { productoCodigo: number, cantidad: number }[] }} datos
  * @param {{ id: string, rol: string, clienteCodigo: number|null }} [usuario] quien lo crea

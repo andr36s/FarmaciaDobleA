@@ -1,7 +1,7 @@
 // ── Calidad de datos: diagnóstico y limpieza ─────────────────────
 // Dueño: Solorzano. Contrato: docs/CONTRATOS.md §5.
 //
-// Para cada módulo (clientes, productos, usuarios, transacciones, pedidos)
+// Para cada módulo (clientes, categorías, productos, usuarios, transacciones, pedidos)
 // se revisa cada registro con las reglas de calidad/reglas.js y se clasifica:
 //   válido     → sin problemas
 //   corregible → todos sus problemas tienen arreglo automático
@@ -23,6 +23,8 @@ import Usuario from "../models/Usuario.js";
 import Transaccion from "../models/Transaccion.js";
 import Pedido from "../models/Pedido.js";
 import Nodo from "../models/Nodo.js";
+import Categoria from "../models/Categoria.js";
+import { normalizarNombre } from "../operacion/catalogo.js";
 
 const PRECIO_MAXIMO = 2_000_000;
 
@@ -73,18 +75,79 @@ const MODULOS = [
     },
   },
   {
+    // Categorías inconsistentes (el docente las nombra en el contexto):
+    //   " analgésicos " / "cuidado   de la piel" → nombre normalizado (corregible)
+    //   "ANTIALERGICOS" junto a "Antialérgicos"   → duplicada: se FUSIONA con la
+    //       original (sus productos pasan a la original) y se borra (corregible)
+    //   "" o "x"                                   → vacío: revisión manual
+    // Se revisan en orden de creación: la primera de cada nombre es la original.
+    modulo: "categorias",
+    modelo: Categoria,
+    async cargar() {
+      return { docs: await Categoria.find().sort({ _id: 1 }).lean(), ctx: {} };
+    },
+    revisar(docs) {
+      const revisados = docs.map((doc) => {
+        const r = nuevo(doc);
+        const limpio = normalizarNombre(doc.nombre);
+        if (limpio.length < 3) anotar(r, "nombre", { valor: null, problema: { tipo: "vacio", corregible: false } });
+        else if (limpio !== doc.nombre) anotar(r, "nombre", { valor: limpio, problema: { tipo: "no_normalizado", corregible: true } });
+        return r;
+      });
+      // Duplicada = mismo nombre normalizado y sin tildes ("Antialérgicos" = "ANTIALERGICOS").
+      const llave = (r) => reglas.sinTildes(normalizarNombre(r.doc.nombre));
+      const original = new Map(); // llave → categoría que se conserva
+      revisados.forEach((r, i) => {
+        const k = llave(r);
+        if (k.length < 3) return;
+        if (!original.has(k)) original.set(k, r.doc);
+        else revisados[i].fusionarCon = original.get(k);
+      });
+      for (const r of revisados) {
+        if (!r.fusionarCon) continue;
+        r.problemas.push({ campo: "nombre", tipo: "duplicado", corregible: true });
+        delete r.cambios.nombre; // no se renombra: se fusiona y se borra
+      }
+      return revisados;
+    },
+    /** Arreglo de una categoría: fusionar la duplicada o normalizar su nombre. */
+    async aplicar(r) {
+      if (r.fusionarCon) {
+        await Producto.updateMany(
+          { categoriaId: r.doc._id },
+          { categoriaId: r.fusionarCon._id, categoria: normalizarNombre(r.fusionarCon.nombre) }
+        );
+        await Categoria.deleteOne({ _id: r.doc._id });
+      } else {
+        await Categoria.updateOne({ _id: r.doc._id }, { $set: r.cambios });
+      }
+    },
+  },
+  {
     modulo: "productos",
     modelo: Producto,
     async cargar() {
-      return { docs: await Producto.find().sort({ codigo: 1 }).lean(), ctx: {} };
+      const [docs, categorias] = await Promise.all([
+        Producto.find().sort({ codigo: 1 }).lean(),
+        Categoria.find({}, { nombre: 1 }).lean(),
+      ]);
+      return { docs, ctx: { categorias: new Map(categorias.map((c) => [String(c._id), c.nombre])) } };
     },
-    revisar(docs) {
+    revisar(docs, { categorias }) {
       const revisados = docs.map((doc) => {
         const r = nuevo(doc);
         const limpio = String(doc.nombre ?? "").trim().replace(/\s+/g, " ");
         if (!limpio) anotar(r, "nombre", { valor: null, problema: { tipo: "vacio", corregible: false } });
         else if (limpio !== doc.nombre) anotar(r, "nombre", { valor: limpio, problema: { tipo: "no_normalizado", corregible: true } });
         anotar(r, "precio", reglas.rango(doc.precio, 1, PRECIO_MAXIMO));
+
+        // La categoría debe existir y su texto debe ser el nombre de esa categoría.
+        const nombreCategoria = doc.categoriaId ? categorias.get(String(doc.categoriaId)) : undefined;
+        if (!nombreCategoria) {
+          anotar(r, "categoriaId", { valor: null, problema: { tipo: "vacio", corregible: false } });
+        } else if (doc.categoria !== nombreCategoria) {
+          anotar(r, "categoria", { valor: nombreCategoria, problema: { tipo: "no_normalizado", corregible: true } });
+        }
         return r;
       });
       for (const i of reglas.duplicados(revisados, (r) => reglas.sinTildes(r.cambios.nombre ?? r.doc.nombre))) {
@@ -192,12 +255,15 @@ function resumir(modulo, revisados, corregidosAhora = null) {
       .filter((r) => r.problemas.length)
       .slice(0, 5)
       .map((r) => ({
-        id: r.doc.codigo ?? r.doc.idTxn ?? r.doc.email ?? String(r.doc._id),
+        id: r.doc.codigo ?? r.doc.idTxn ?? r.doc.email ?? (r.doc.nombre !== undefined ? `"${r.doc.nombre}"` : String(r.doc._id)),
         problemas: r.problemas.map((p) => `${p.campo}: ${p.tipo}${p.corregible ? "" : " (revisión manual)"}`),
         cambios: r.cambios,
       })),
   };
 }
+
+/** Definición de un módulo por nombre (las pruebas usan su revisar() sin Mongo). */
+export const definicionModulo = (nombre) => MODULOS.find((m) => m.modulo === nombre);
 
 let ultimaLimpieza = null;
 
@@ -224,7 +290,8 @@ export async function limpiar() {
     let corregidos = 0;
     for (const r of revisados) {
       if (r.problemas.length === 0 || !r.problemas.every((p) => p.corregible)) continue;
-      if (r.borrar) await def.modelo.deleteOne({ _id: r.doc._id });
+      if (def.aplicar) await def.aplicar(r); // módulo con arreglo propio (categorías: fusionar)
+      else if (r.borrar) await def.modelo.deleteOne({ _id: r.doc._id });
       else await def.modelo.updateOne({ _id: r.doc._id }, { $set: r.cambios });
       corregidos++;
     }

@@ -23,7 +23,7 @@ import math
 import numpy as np
 
 METODOS = ["Tarjeta", "Efectivo", "Nequi", "Daviplata", "Débito", "Transferencia", "otro"]
-CANALES = ["tienda", "web", "telefono", "domicilio", "externo"]
+CANALES = ["tienda", "web", "app", "telefono", "domicilio", "externo"]
 
 NOMBRES = (
     ["log_valor", "hora_sen", "hora_cos", "dia_sen", "dia_cos", "firma_valida",

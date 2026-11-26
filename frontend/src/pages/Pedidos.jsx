@@ -14,11 +14,17 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import { pesos, fechaHora, fechaCorta, entero } from "../utils/formato.js";
 import BannerActividad from "../components/BannerActividad.jsx";
 
-// Canales que puede elegir el personal (el cliente siempre compra por "web").
+// Canales que puede elegir el cliente: la web o la app móvil (aquí se simula).
+const CANALES_CLIENTE = [
+  { valor: "web", texto: "Web" },
+  { valor: "app", texto: "App móvil" },
+];
+
+// Canales que puede elegir el personal.
 const CANALES = [
   { valor: "domicilio", texto: "Domicilio (entra a la cola)" },
   { valor: "telefono", texto: "Teléfono (entra a la cola)" },
-  { valor: "tienda", texto: "Tienda (se entrega en el mostrador)" },
+  { valor: "tienda", texto: "Tienda / presencial (se entrega en el mostrador)" },
 ];
 
 const ESTADOS = [
@@ -214,7 +220,8 @@ function Buscador({ comunas, nombreCliente }) {
 // ── Formulario para registrar un pedido (entra al final de la cola) ──
 function FormularioPedido({ esPersonal, clientes, productos, comunas, alCrear }) {
   const [clienteCodigo, setClienteCodigo] = useState("");
-  const [canal, setCanal] = useState("domicilio");
+  const [canal, setCanal] = useState(esPersonal ? "domicilio" : "web");
+  const opcionesCanal = esPersonal ? CANALES : CANALES_CLIENTE;
   const [items, setItems] = useState([{ productoCodigo: "", cantidad: 1 }]);
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -234,7 +241,7 @@ function FormularioPedido({ esPersonal, clientes, productos, comunas, alCrear })
     try {
       const r = await crearPedido({
         clienteCodigo: esPersonal ? Number(clienteCodigo) : undefined,
-        canal: esPersonal ? canal : undefined,
+        canal,
         items: items.map((it) => ({ productoCodigo: Number(it.productoCodigo), cantidad: Number(it.cantidad) })),
       });
       setAviso({
@@ -260,16 +267,14 @@ function FormularioPedido({ esPersonal, clientes, productos, comunas, alCrear })
         <span className="texto-suave">Se encola al final</span>
       </div>
 
-      {esPersonal && (
-        <label className="etiqueta-campo">
-          Canal
-          <select className="campo" value={canal} onChange={(e) => setCanal(e.target.value)}>
-            {CANALES.map((c) => (
-              <option key={c.valor} value={c.valor}>{c.texto}</option>
-            ))}
-          </select>
-        </label>
-      )}
+      <label className="etiqueta-campo">
+        Canal
+        <select className="campo" value={canal} onChange={(e) => setCanal(e.target.value)}>
+          {opcionesCanal.map((c) => (
+            <option key={c.valor} value={c.valor}>{c.texto}</option>
+          ))}
+        </select>
+      </label>
       {esPersonal && (
       <label className="etiqueta-campo">
         Cliente

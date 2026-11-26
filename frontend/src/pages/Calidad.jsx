@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { obtenerCalidad, limpiarDatos } from "../api/inteligencia.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import Tarjeta from "../components/Tarjeta.jsx";
-import { entero } from "../utils/formato.js";
+import { entero, nombreModulo } from "../utils/formato.js";
 
 const TIPOS = {
   vacio: "Vacío",
@@ -86,7 +86,7 @@ export default function Calidad() {
             {reporte.map((m) => (
               <div key={m.modulo} className="panel">
                 <div className="panel-cabecera">
-                  <h2 style={{ textTransform: "capitalize" }}>{m.modulo}</h2>
+                  <h2>{nombreModulo(m.modulo)}</h2>
                   <span className="texto-suave">
                     {entero(m.validos)} de {entero(m.total)} válidos
                   </span>
