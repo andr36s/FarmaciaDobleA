@@ -95,7 +95,7 @@ router.get("/regresion", async (req, res) => {
 
 // ── Proyecto final (Solorzano, docs/CONTRATOS.md §5) ──
 
-// GET /api/analisis/tiempos?n=1000,5000,20000
+// GET /api/analisis/tiempos?n=1000,5000,10000
 // → { filas: [{ n, algoritmo, complejidad, ms (mediana de 5), ops }], entorno }
 router.get("/tiempos", (req, res) => {
   const tamanos = leerLista(req.query.n, TAMANOS_TIEMPOS, "n");

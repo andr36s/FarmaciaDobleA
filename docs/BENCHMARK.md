@@ -43,7 +43,7 @@ Listas de enteros aleatorios de 0 a 999 (como montos en miles de pesos). Todos l
 | Conteo | — (ruido) | — (ruido) | 0,95 | 1 (O(n + k), k = 1.000 fijo) |
 
 **Lectura:**
-- Burbuja e inserción dan **k ≈ 2**: duplicar n cuadruplica el tiempo. Con n = 20.000 burbuja ya tarda 8 s, por eso los O(n²) se omiten por encima de ese tamaño.
+- Burbuja e inserción dan **k ≈ 2**: duplicar n cuadruplica el tiempo. Con n = 20.000 burbuja ya tarda 8 s (y mientras mide el servidor no atiende), por eso la app omite los O(n²) por encima de 10.000. Las filas de 20.000 de este documento se midieron antes de bajar ese límite.
 - Inserción es unas 10 veces más rápida que burbuja con el mismo O(n²): hace la mitad de operaciones (desplaza en vez de intercambiar) y para en cuanto encuentra el lugar. **Misma complejidad no significa mismo tiempo:** la constante también importa.
 - Merge sort da **k ≈ 1,1**: O(n log n) crece apenas más rápido que lineal (log n cambia poco). Con n = 100.000 ordena en 61 ms, contra los segundos que tardarían los O(n²).
 - Conteo no compara: con valores en un rango pequeño (k = 1.000) es O(n + k) y es el más rápido de todos. Solo sirve cuando el rango de valores es acotado.
