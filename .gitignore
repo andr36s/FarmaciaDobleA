@@ -3,6 +3,23 @@ node_modules/
 
 # Variables de entorno (nunca subir credenciales)
 .env
+.env.*
+!.env.example
+
+# Microservicio de IA (Python)
+ml/venv/
+ml/.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+# Modelos entrenados y datos generados: se regeneran con ml/entrenar.py
+ml/modelos/*
+!ml/modelos/.gitkeep
+ml/datos/generados/
+*.h5
+
+# Comprobantes de pago subidos en desarrollo
+backend/uploads/
 
 # Builds
 dist/
