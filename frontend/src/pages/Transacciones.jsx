@@ -18,15 +18,6 @@ import {
   explicarAnomalia,
   hashCorto,
 } from "../utils/fraude.js";
-import BannerActividad from "../components/BannerActividad.jsx";
-
-// Requisitos de la Actividad 3 que se cumplen en esta página.
-const REQUISITOS = [
-  "Endpoint POST para recibir transacciones",
-  "Validación de hash SHA-256 (HMAC)",
-  "Ventana deslizante por usuario",
-  "Detección de anomalías en tiempo real",
-];
 
 export default function Transacciones() {
   const [resumen, setResumen] = useState(null);
@@ -55,7 +46,6 @@ export default function Transacciones() {
         </div>
       </header>
 
-      <BannerActividad actividad={3} requisitos={REQUISITOS} />
 
       {error && <div className="aviso aviso-error">{error}</div>}
 

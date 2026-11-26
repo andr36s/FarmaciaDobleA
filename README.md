@@ -61,7 +61,7 @@ FarmaciaDobleA/
 │       ├── rutas.js       ÚNICA lista de páginas, menú y roles
 │       ├── api/           cliente.js (axios), operacion.js e inteligencia.js
 │       ├── auth/          AuthContext (sesión y token)
-│       ├── components/    Layout (menú), RutaProtegida, Tarjeta, GrafoSVG, BannerActividad
+│       ├── components/    Layout (menú), ComoFunciona, RutaProtegida, Tarjeta, GrafoSVG
 │       ├── pages/         una página por módulo (operacion/ = Catálogo, Facturas, Pagos, Usuarios)
 │       └── utils/         formato, graficas, fraude, actividades
 ├── ml/                    microservicio de IA en Python (Keras + FastAPI)
@@ -348,10 +348,9 @@ El primer comando corre todo el proyecto; el segundo, solo las pruebas de este m
 Reparto y contratos entre Gómez (operación, integridad, base de datos) y Solorzano (algoritmos, IA, limpieza): [`docs/CONTRATOS.md`](docs/CONTRATOS.md).
 
 ### Cómo recorrer la app
-- **Inicio** es el mapa del proyecto: una tarjeta por criterio de evaluación del docente (con su peso) y la tabla «requisito → dónde se ve».
-- El **menú** está agrupado por esos criterios (Operación 15 %, Algoritmos 30 %, IA 30 %, Limpieza 10 %, Integridad 10 %).
-- Arriba de cada página, la barra **«¿Cómo funciona?»** dice a qué criterio pertenece y, al desplegarla, explica el proceso, la complejidad, dónde está el código y la pregunta probable del profesor. Los textos están en `frontend/src/utils/explicaciones.js`.
-- **Guía de la demo** (`/guia`): el recorrido de la sustentación paso a paso, con qué hacer y qué decir.
+- El **menú** está agrupado por áreas de la farmacia: Ventas, Domicilios, Análisis, Seguridad y Administración. **Inicio** muestra esas áreas con accesos rápidos.
+- Arriba de cada página, la barra **«¿Cómo funciona?»** dice en qué área estás y, al desplegarla, explica el proceso, la complejidad, dónde está el código y la pregunta probable del profesor. Los textos están en `frontend/src/utils/explicaciones.js`.
+- **Guía de presentación** (`/guia`, en Administración): el recorrido de la sustentación paso a paso, la tabla «requisito del docente → dónde se ve», las actividades anteriores y las tecnologías.
 
 ### Roles y permisos
 El backend hace cumplir la matriz de `CONTRATOS.md §3` con dos middlewares: `autenticar` (valida el JWT y que el usuario siga activo) y `autorizar(...roles)`. El menú solo muestra lo que el rol puede ver.

@@ -4,16 +4,8 @@ import { useEffect, useState } from "react";
 import GrafoSVG from "../components/GrafoSVG.jsx";
 import { obtenerGrafo, obtenerRuta } from "../api/cliente.js";
 import { km } from "../utils/formato.js";
-import BannerActividad from "../components/BannerActividad.jsx";
 
 const DESTINO_INICIAL = "popular";
-
-// Requisitos de la Actividad 2 que se cumplen en esta página.
-const REQUISITOS = [
-  "Representación visual del grafo",
-  "Dijkstra interactivo con selección de destino",
-  "Tabla de distancias desde la sede a cada comuna",
-];
 
 export default function Mapa() {
   const [grafo, setGrafo] = useState(null);
@@ -54,7 +46,6 @@ export default function Mapa() {
         </div>
       </header>
 
-      <BannerActividad actividad={2} requisitos={REQUISITOS} />
 
       {error && <div className="aviso aviso-error">{error}</div>}
       {!grafo && !error && <p className="cargando">Cargando mapa…</p>}

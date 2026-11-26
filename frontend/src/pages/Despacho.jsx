@@ -17,19 +17,9 @@ import {
   deshacerAccion,
 } from "../api/cliente.js";
 import { pesos, km, litros, hora, esperar } from "../utils/formato.js";
-import BannerActividad from "../components/BannerActividad.jsx";
 
 const DURACION_SALIDA_MS = 650; // debe coincidir con la animación CSS "sale-*"
 const DURACION_REGRESO_MS = 1400;
-
-// Requisitos de la Actividad 2 que se cumplen en esta página.
-const REQUISITOS = [
-  "Cola FIFO para gestionar pedidos",
-  "Pila LIFO para deshacer acciones",
-  "Grafo de 16 comunas de Medellín",
-  "Dijkstra para ruta más corta",
-  "Cálculo de distancia y combustible",
-];
 
 export default function Despacho() {
   const [estado, setEstado] = useState(null);
@@ -315,7 +305,6 @@ function Encabezado({ sede }) {
           </p>
         </div>
       </header>
-      <BannerActividad actividad={2} requisitos={REQUISITOS} />
     </>
   );
 }

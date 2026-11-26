@@ -12,7 +12,6 @@ import {
 import { cancelarPedidoPendiente } from "../api/operacion.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { pesos, fechaHora, fechaCorta, entero } from "../utils/formato.js";
-import BannerActividad from "../components/BannerActividad.jsx";
 
 // Canales que puede elegir el cliente: la web o la app móvil (aquí se simula).
 const CANALES_CLIENTE = [
@@ -32,13 +31,6 @@ const ESTADOS = [
   { valor: "pendiente", texto: "Pendientes" },
   { valor: "entregado", texto: "Entregados" },
   { valor: "cancelado", texto: "Cancelados" },
-];
-
-// Requisitos de la Actividad 2 que se cumplen en esta página.
-const REQUISITOS = [
-  "Búsqueda lineal O(n) vs binaria O(log n)",
-  "Conteo de operaciones",
-  "Creación de pedidos con código secuencial",
 ];
 
 export default function Pedidos() {
@@ -80,7 +72,6 @@ export default function Pedidos() {
         </div>
       </header>
 
-      {esPersonal && <BannerActividad actividad={2} requisitos={REQUISITOS} />}
 
       {error && <div className="aviso aviso-error">{error}</div>}
 

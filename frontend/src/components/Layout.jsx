@@ -5,18 +5,24 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { obtenerSalud } from "../api/cliente.js";
-import { actividadDeRuta } from "../utils/actividades.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { RUTAS, SECCIONES } from "../rutas.js";
 import ComoFunciona from "./ComoFunciona.jsx";
 
 const INTERVALO_SALUD_MS = 15000;
 
+/** "María Fernanda López" → "MF" (para el círculo del usuario). */
+function iniciales(nombre = "") {
+  const partes = nombre.trim().split(/\s+/).filter(Boolean);
+  return ((partes[0]?.[0] ?? "") + (partes[1]?.[0] ?? "")).toUpperCase() || "?";
+}
+
 /** Estructura general: barra lateral con navegación + contenido de la página. */
 export default function Layout() {
   const [conectado, setConectado] = useState(null); // null = comprobando
   const { usuario, tieneRol, cerrarSesion } = useAuth();
   const personal = tieneRol("admin", "empleado");
+  const estadoApi = conectado === null ? "comprobando…" : conectado ? "en línea" : "sin conexión";
 
   // Menú: solo las páginas que el rol del usuario puede ver, agrupadas por sección.
   const visibles = RUTAS.filter((r) => tieneRol(...r.roles));
@@ -53,44 +59,50 @@ export default function Layout() {
         <nav className="menu">
           {secciones.map((s) => (
             <div key={s.id} className="menu-seccion">
-              {/* El cliente no necesita el peso de cada criterio: solo el nombre. */}
-              <span className="menu-seccion-titulo">{personal ? s.titulo : s.titulo.split(" · ")[0]}</span>
-              {s.rutas.map((e) => {
-                const actividad = actividadDeRuta(e.path); // null si no es de las Actividades 1–3
-                return (
-                  <NavLink
-                    key={e.path}
-                    to={e.path}
-                    end={e.path === "/"}
-                    className={({ isActive }) =>
-                      `menu-enlace${isActive ? " activo" : ""}${e.destacado ? " destacado" : ""}`
-                    }
-                  >
-                    <span className="menu-icono" aria-hidden="true">{e.icono}</span>
-                    {e.etiqueta}
-                    {actividad && <span className={`chip-act act-${actividad}`}>Act {actividad}</span>}
-                  </NavLink>
-                );
-              })}
+              <span className="menu-seccion-titulo">{s.titulo}</span>
+              {s.rutas.map((e) => (
+                <NavLink
+                  key={e.path}
+                  to={e.path}
+                  end={e.path === "/"}
+                  className={({ isActive }) =>
+                    `menu-enlace${isActive ? " activo" : ""}${e.destacado ? " destacado" : ""}`
+                  }
+                >
+                  <span className="menu-icono" aria-hidden="true">{e.icono}</span>
+                  <span>{e.etiqueta}</span>
+                </NavLink>
+              ))}
             </div>
           ))}
         </nav>
 
-        {usuario && (
-          <div className="sesion">
-            <span>
-              <strong>{usuario.nombre}</strong>
-              <small>{usuario.rol}</small>
-            </span>
-            <button type="button" className="sesion-salir" onClick={cerrarSesion}>
-              Salir
+        {/* Pie: usuario + estado de la API (el punto del avatar) + cerrar sesión, en una sola tarjeta. */}
+        <div className="pie-sesion">
+          <span
+            className={`pie-avatar ${conectado === null ? "" : conectado ? "ok" : "error"}`}
+            title={estadoApi}
+            aria-hidden="true"
+          >
+            {iniciales(usuario?.nombre)}
+          </span>
+          <span className="pie-datos">
+            <strong>{usuario?.nombre ?? "Sin sesión"}</strong>
+            <small>
+              {usuario ? `${usuario.rol} · ` : ""}
+              <span className="pie-estado">{estadoApi}</span>
+            </small>
+          </span>
+          {usuario && (
+            <button type="button" className="pie-salir" onClick={cerrarSesion} title="Cerrar sesión" aria-label="Cerrar sesión">
+              {/* Puerta de salida: el marco de la puerta y una flecha que sale. */}
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <path d="M16 17l5-5-5-5" />
+                <path d="M21 12H9" />
+              </svg>
             </button>
-          </div>
-        )}
-
-        <div className={`estado-api ${conectado === null ? "" : conectado ? "ok" : "error"}`}>
-          <span className="punto" />
-          {conectado === null ? "Comprobando API…" : conectado ? "API conectada" : "API sin conexión"}
+          )}
         </div>
       </aside>
 

@@ -1,7 +1,7 @@
 // ── Criterios de evaluación del proyecto final ───────────────────
-// Los 6 criterios del docente con su peso y las páginas donde se ven.
-// Lo usan el menú (secciones), Inicio (mapa del proyecto) y la barra
-// "¿Cómo funciona?". Cada criterio tiene su color: clase .crit-<id> en index.css.
+// Los 6 criterios del docente y los requisitos del enunciado con la página
+// donde se ve cada uno. Solo los usa la Guía de presentación: el resto de la
+// app se organiza por áreas de la farmacia (rutas.js), no por la nota.
 
 export const CRITERIOS = [
   {
@@ -56,22 +56,23 @@ export const CRITERIOS = [
 
 export const criterio = (id) => CRITERIOS.find((c) => c.id === id);
 
-// Requisitos del enunciado del docente → páginas donde se pueden mostrar.
+// Requisitos del enunciado del docente → criterio al que suman y páginas donde se
+// pueden mostrar. RF9 (el panel) reúne todo: se marca como "transversal".
 export const REQUISITOS_DOCENTE = [
-  { codigo: "Obj. 1", texto: "Comparar algoritmos O(n), O(n²) y O(n log n)", paginas: ["/benchmark", "/algoritmos"] },
-  { codigo: "Obj. 2", texto: "Módulos operativos: usuarios, categorías, ítems, pedidos, facturas y pagos", paginas: ["/usuarios", "/catalogo", "/pedidos", "/facturas", "/pagos"] },
-  { codigo: "Obj. 3", texto: "Limpieza y normalización de los datos de cada módulo", paginas: ["/calidad"] },
-  { codigo: "Obj. 4", texto: "Integridad de pedidos, facturas y pagos", paginas: ["/integridad"] },
-  { codigo: "Obj. 5", texto: "Patrones de clientes, empleados y operaciones", paginas: ["/perfiles", "/seguridad", "/panel"] },
-  { codigo: "Obj. 6", texto: "Optimizar un algoritmo crítico y documentar la mejora", paginas: ["/algoritmos"] },
-  { codigo: "Obj. 7", texto: "Clasificar operaciones y predecir demanda o riesgo", paginas: ["/modelo-ia", "/prediccion", "/perfiles"] },
-  { codigo: "RF1", texto: "CRUD de usuarios con roles, categorías e ítems", paginas: ["/usuarios", "/catalogo"] },
-  { codigo: "RF2", texto: "Pedidos con varios ítems, canal, estado e inventario", paginas: ["/pedidos", "/despacho"] },
-  { codigo: "RF3", texto: "Facturas con impuestos, descuentos y consecutivo", paginas: ["/facturas"] },
-  { codigo: "RF4", texto: "Pagos con métodos y comprobante", paginas: ["/pagos"] },
-  { codigo: "RF5", texto: "Validación, limpieza y reporte de calidad", paginas: ["/calidad"] },
-  { codigo: "RF6", texto: "Hash encadenado de facturas y pagos", paginas: ["/integridad"] },
-  { codigo: "RF7", texto: "Comportamiento anormal por usuario", paginas: ["/perfiles", "/transacciones"] },
-  { codigo: "RF8", texto: "Clasificar cada operación como normal o fraudulenta", paginas: ["/modelo-ia", "/transacciones"] },
-  { codigo: "RF9", texto: "Panel con ventas, alertas, calidad, benchmark y métricas", paginas: ["/panel"] },
+  { codigo: "Obj. 1", criterio: "algoritmos", texto: "Comparar algoritmos O(n), O(n²) y O(n log n)", paginas: ["/benchmark", "/algoritmos"] },
+  { codigo: "Obj. 2", criterio: "operativos", texto: "Módulos operativos: usuarios, categorías, ítems, pedidos, facturas y pagos", paginas: ["/usuarios", "/catalogo", "/pedidos", "/facturas", "/pagos"] },
+  { codigo: "Obj. 3", criterio: "limpieza", texto: "Limpieza y normalización de los datos de cada módulo", paginas: ["/calidad"] },
+  { codigo: "Obj. 4", criterio: "integridad", texto: "Integridad de pedidos, facturas y pagos", paginas: ["/integridad"] },
+  { codigo: "Obj. 5", criterio: "algoritmos", texto: "Patrones de clientes, empleados y operaciones", paginas: ["/perfiles", "/seguridad", "/panel"] },
+  { codigo: "Obj. 6", criterio: "algoritmos", texto: "Optimizar un algoritmo crítico y documentar la mejora", paginas: ["/algoritmos"] },
+  { codigo: "Obj. 7", criterio: "ia", texto: "Clasificar operaciones y predecir demanda o riesgo", paginas: ["/modelo-ia", "/prediccion", "/perfiles"] },
+  { codigo: "RF1", criterio: "operativos", texto: "CRUD de usuarios con roles, categorías e ítems", paginas: ["/usuarios", "/catalogo"] },
+  { codigo: "RF2", criterio: "operativos", texto: "Pedidos con varios ítems, canal, estado e inventario", paginas: ["/pedidos", "/despacho"] },
+  { codigo: "RF3", criterio: "operativos", texto: "Facturas con impuestos, descuentos y consecutivo", paginas: ["/facturas"] },
+  { codigo: "RF4", criterio: "operativos", texto: "Pagos con métodos y comprobante", paginas: ["/pagos"] },
+  { codigo: "RF5", criterio: "limpieza", texto: "Validación, limpieza y reporte de calidad", paginas: ["/calidad"] },
+  { codigo: "RF6", criterio: "integridad", texto: "Hash encadenado de facturas y pagos", paginas: ["/integridad"] },
+  { codigo: "RF7", criterio: "ia", texto: "Comportamiento anormal por usuario", paginas: ["/perfiles", "/transacciones"] },
+  { codigo: "RF8", criterio: "ia", texto: "Clasificar cada operación como normal o fraudulenta", paginas: ["/modelo-ia", "/transacciones"] },
+  { codigo: "RF9", criterio: "transversal", texto: "Panel con ventas, alertas, calidad, benchmark y métricas", paginas: ["/panel"] },
 ];

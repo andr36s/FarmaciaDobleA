@@ -36,7 +36,7 @@ backend/src/
 backend/test/ (un archivo .test.js por módulo de estructuras, algoritmos y analisis, más hashTransaccion.test.js y transacciones.test.js)
 frontend/src/
   api/cliente.js (axios con baseURL <http://localhost:3000/api>)
-  components/ Layout.jsx (sidebar con chips "Act n"), Tarjeta.jsx, GrafoSVG.jsx, BannerActividad.jsx
+  components/ Layout.jsx (sidebar por áreas), ComoFunciona.jsx, Tarjeta.jsx, GrafoSVG.jsx
   pages/ Inicio.jsx, Pedidos.jsx, Despacho.jsx, Mapa.jsx, Analisis.jsx, Fidelizacion.jsx, Prediccion.jsx, Transacciones.jsx, Seguridad.jsx
   utils/ formato.js, graficas.js (paleta de recharts), fraude.js (textos del módulo de fraude), actividades.js (las 3 actividades)
 
@@ -149,7 +149,7 @@ Errores con status y mensaje en español (ej. 400 "La cola está vacía").
 
 ## Frontend
 
-Layout con sidebar; cada enlace lleva un chip "Act 1/2/3" (Inicio no). Cada página (salvo Inicio) muestra BannerActividad debajo del título con los requisitos que cumple. Páginas:
+Layout con sidebar agrupado por áreas de la farmacia (sin chips ni franjas de actividad: la app debe verse como un producto). Las actividades y los requisitos solo aparecen en la Guía de presentación. Páginas:
 
 - Inicio: mapa del proyecto con una tarjeta por actividad (enlaces a sus páginas), chips de tecnologías y nota de que las estructuras están hechas a mano. (Los indicadores de cola, km y gasolina están en Despacho.)
 - Pedidos: buscar por código comparando lineal vs binaria (mostrar operaciones de cada una), formulario para crear pedido, lista.
@@ -181,6 +181,6 @@ Contratos, dueños de archivos y matriz de permisos en docs/CONTRATOS.md (fuente
 - Integridad: tres cadenas HMAC encadenadas (pedidos, facturas, pagos) en integridad/cadena.js; huella SHA-256 del archivo del comprobante en integridad/comprobantes.js (alterado, faltante, reutilizado). Cambiar los campos firmados obliga a volver a correr npm run seed.
 - Calidad incluye el módulo categorias (normaliza, fusiona duplicadas con sus productos, revisión manual si no hay nombre) y la coherencia producto.categoria ↔ Categoria. El seed siembra 4 categorías sucias con Categoria.collection (sin trim).
 - Canales: tienda (presencial), web, app, telefono, domicilio (parametros.js CANALES). El cliente compra por web o app. El modelo de IA tiene 24 características (one-hot de canal con app); si cambian, regenerar datos y reentrenar en ml/.
-- Navegación: menú agrupado por criterios del docente (utils/criterios.js, secciones en rutas.js). Layout pone arriba de cada página la barra ComoFunciona (solo personal) con los textos de utils/explicaciones.js (una entrada por ruta: criterio, resumen, pasos, complejidad, codigo, pregunta). Inicio = mapa por criterios + tabla de requisitos; /guia = GuiaDemo. Al agregar una página: línea en rutas.js + entrada en explicaciones.js.
+- Navegación: menú agrupado por áreas de la farmacia (SECCIONES en rutas.js: ventas, domicilios, analisis, seguridad, administracion; sin porcentajes ni chips de actividad, para que se vea como un producto). Lo académico (criterios, requisitos del docente, actividades) vive solo en la Guía de presentación. Layout pone arriba de cada página la barra ComoFunciona (solo personal) con los textos de utils/explicaciones.js (una entrada por ruta: criterio, resumen, pasos, complejidad, codigo, pregunta). Inicio = portada con accesos rápidos y tarjetas por área; /guia = GuiaDemo. Al agregar una página: línea en rutas.js + entrada en explicaciones.js.
 - Indicaciones del docente: C:\Users\Andrés\Desktop\Indicaciones_docente_proyecto_final.txt (fuera del repo).
 

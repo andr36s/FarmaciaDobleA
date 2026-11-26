@@ -91,19 +91,6 @@ a { color: inherit; }
 .menu-enlace.destacado:not(.activo) { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%); }
 .menu-icono { width: 1.4rem; text-align: center; }
 
-.estado-api {
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 0.8rem;
-  border-radius: 10px;
-  background: rgb(0 0 0 / 18%);
-  font-size: 0.82rem;
-}
-.estado-api .punto { width: 9px; height: 9px; border-radius: 50%; background: #9aa; }
-.estado-api.ok .punto { background: #4ade80; box-shadow: 0 0 0 3px rgb(74 222 128 / 25%); }
-.estado-api.error .punto { background: #f87171; box-shadow: 0 0 0 3px rgb(248 113 113 / 25%); }
 
 .contenido { padding: 1.8rem clamp(1rem, 3vw, 2.4rem) 3rem; min-width: 0; }
 
@@ -681,72 +668,15 @@ a { color: inherit; }
 .linea-secundaria { display: block; color: var(--texto-suave); font-size: 0.75rem; }
 .enlace-tabla { display: block; max-width: 15rem; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 
-/* ── Actividades académicas ── */
-/* Cada actividad define su color sólido (bordes y fondos), su versión RGB para
-   las transparencias y dos tonos solo para TEXTO, porque el color sólido no llega
-   a 4,5:1 ni sobre la barra oscura ni sobre fondo claro:
-     --act-claro   texto sobre fondo oscuro (chips del menú)       ≥ 4,7:1
-     --act-oscuro  texto sobre fondo claro (banners, tarjetas)      ≥ 4,7:1 */
+/* ── Colores de tarjeta (actividades en la Guía; áreas y criterios más abajo) ── */
+/* Cada clase define su color sólido (bordes y fondos), su versión RGB para
+   las transparencias y un tono solo para TEXTO, porque el color sólido no llega
+   a 4,5:1 sobre fondo claro:
+     --act-oscuro  texto sobre fondo claro (tarjetas, barra «¿Cómo funciona?»)  ≥ 4,7:1 */
 .act-1 { --act: #3b82f6; --act-rgb: 59 130 246; --act-claro: #bfdbfe; --act-oscuro: #1d4ed8; }
 .act-2 { --act: #10b981; --act-rgb: 16 185 129; --act-claro: #a7f3d0; --act-oscuro: #047857; }
 .act-3 { --act: #f59e0b; --act-rgb: 245 158 11; --act-claro: #fde68a; --act-oscuro: #92400e; }
 
-/* Chip "Act n" en la navegación (siempre sobre la barra oscura).
-   Contraste del texto ≥ 4,7:1 en reposo, hover y activo (WCAG AA). */
-.chip-act {
-  margin-left: auto;
-  padding: 2px 8px;
-  border-radius: 10px;
-  background: rgb(var(--act-rgb) / 20%);
-  color: var(--act-claro);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-/* Sobre el verde del enlace activo el tinte se pierde: se oscurece el fondo del chip. */
-.menu-enlace.activo .chip-act { background: var(--verde-900); }
-
-/* Banner de actividad debajo del título de cada página */
-.banner-actividad {
-  margin: -0.4rem 0 1.2rem;
-  padding: 0.7rem 1rem;
-  border-left: 4px solid var(--act);
-  border-radius: 0 10px 10px 0;
-  background: rgb(var(--act-rgb) / 8%);
-}
-.banner-fila { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; }
-.banner-texto { display: flex; align-items: baseline; gap: 0.2rem 0.6rem; flex-wrap: wrap; margin: 0; font-size: 0.92rem; }
-.banner-texto strong { color: var(--act-oscuro); }
-.banner-texto span { color: var(--texto-suave); }
-.banner-boton {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem 0.75rem;
-  border: 1px solid rgb(var(--act-rgb) / 45%);
-  border-radius: 999px;
-  background: var(--blanco);
-  color: var(--tinta);
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.banner-boton:hover { background: rgb(var(--act-rgb) / 12%); }
-.banner-boton:focus-visible { outline: 3px solid rgb(var(--act-rgb) / 40%); outline-offset: 2px; }
-.banner-flecha { transition: transform 0.2s; }
-.banner-boton[aria-expanded="true"] .banner-flecha { transform: rotate(180deg); }
-.banner-requisitos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 0.35rem 1.2rem;
-  margin: 0.7rem 0 0.1rem;
-  padding: 0.7rem 0 0;
-  border-top: 1px solid rgb(var(--act-rgb) / 25%);
-  list-style: none;
-  font-size: 0.88rem;
-  animation: aparecer 0.25s ease;
-}
 
 /* Inicio: mapa del proyecto */
 .mapa-proyecto { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.2rem; margin-bottom: 1.6rem; }
@@ -808,7 +738,7 @@ a { color: inherit; }
 @media (max-width: 860px) {
   .layout { grid-template-columns: 1fr; }
   .sidebar { position: static; height: auto; flex-direction: row; align-items: center; gap: 0.8rem; padding: 0.7rem 1rem; overflow-x: auto; }
-  .marca small, .estado-api { display: none; }
+  .marca small { display: none; }
   .menu { flex-direction: row; }
   .menu-enlace { white-space: nowrap; padding: 0.45rem 0.7rem; }
   .despacho-detalle { grid-template-columns: 1fr; }
@@ -821,6 +751,30 @@ a { color: inherit; }
 
 /* ── Proyecto final: menú por secciones y sesión ─────────────────── */
 .menu { overflow-y: auto; min-height: 0; flex: 1; gap: 0.9rem; }
+
+/* Menú lateral (escritorio): solo desplazamiento vertical, con una barra
+   delgada del color del menú en vez de la barra blanca del sistema. */
+@media (min-width: 861px) {
+  .menu {
+    overflow-x: hidden;
+    padding-right: 0.35rem;
+    margin-right: -0.35rem;
+  }
+  /* Firefox no tiene ::-webkit-scrollbar: usa las propiedades estándar.
+     (En Chrome no se ponen, porque anularían el estilo de abajo y traerían flechas.) */
+  @supports not selector(::-webkit-scrollbar) {
+    .menu { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 22%) transparent; }
+  }
+  .menu::-webkit-scrollbar { width: 6px; }
+  .menu::-webkit-scrollbar-track { background: transparent; }
+  .menu::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 22%); border-radius: 999px; }
+  .menu::-webkit-scrollbar-thumb:hover { background: rgb(255 255 255 / 38%); }
+  .menu::-webkit-scrollbar-button { display: none; height: 0; }
+  /* Nada puede ser más ancho que el menú: el texto largo se recorta con "…". */
+  .menu-enlace { min-width: 0; }
+  .menu-enlace > span:not(.menu-icono) { overflow: hidden; text-overflow: ellipsis; }
+  .menu-seccion-titulo { white-space: normal; line-height: 1.35; }
+}
 .menu-seccion { display: flex; flex-direction: column; gap: 0.2rem; }
 .menu-seccion-titulo {
   padding: 0 0.75rem;
@@ -831,25 +785,10 @@ a { color: inherit; }
   color: var(--verde-200);
   opacity: 0.8;
 }
-.sesion { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.4rem; }
-.sesion strong { display: block; font-size: 0.9rem; }
-.sesion small { color: var(--verde-200); font-size: 0.75rem; text-transform: capitalize; }
-.sesion-salir {
-  border: 1px solid rgb(255 255 255 / 25%);
-  background: transparent;
-  color: #e8f6ef;
-  border-radius: 8px;
-  padding: 0.3rem 0.7rem;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.8rem;
-}
-.sesion-salir:hover { background: rgb(255 255 255 / 8%); }
-.sesion-salir:focus-visible { outline: 3px solid var(--verde-200); outline-offset: 2px; }
 @media (max-width: 860px) {
   .menu { flex-direction: row; overflow: visible; }
   .menu-seccion { flex-direction: row; }
-  .menu-seccion-titulo, .sesion small { display: none; }
+  .menu-seccion-titulo { display: none; }
 }
 
 /* ── Proyecto final: login, catálogo, integridad, IA ── */
@@ -897,7 +836,8 @@ a { color: inherit; }
 }
 .cf-boton:hover { background: rgb(var(--act-rgb) / 12%); }
 .cf-boton:focus-visible { outline: 3px solid rgb(var(--act-rgb) / 40%); outline-offset: 2px; }
-.cf-boton[aria-expanded="true"] .banner-flecha { transform: rotate(180deg); }
+.cf-flecha { transition: transform 0.2s; }
+.cf-boton[aria-expanded="true"] .cf-flecha { transform: rotate(180deg); }
 .cf-cuerpo { margin-top: 0.7rem; padding-top: 0.7rem; border-top: 1px solid rgb(var(--act-rgb) / 25%); animation: aparecer 0.25s ease; font-size: 0.9rem; }
 .cf-cuerpo h3 { margin: 0 0 0.35rem; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--act-oscuro); }
 .cf-cuerpo ol, .cf-cuerpo ul { margin: 0 0 0.8rem; padding-left: 1.2rem; display: grid; gap: 0.25rem; }
@@ -927,3 +867,77 @@ a { color: inherit; }
 .guia-paso p { margin: 0.2rem 0 0; color: var(--texto-suave); font-size: 0.9rem; }
 .guia-paso ul { margin: 0.3rem 0 0; padding-left: 1.1rem; font-size: 0.9rem; }
 @media (max-width: 640px) { .guia-paso { grid-template-columns: auto 1fr; } .guia-paso > .chip-pagina { grid-column: 2; justify-self: start; } }
+
+/* Un color por área de la app (menú, barra «¿Cómo funciona?» e Inicio). */
+.area-general { --act: #13925e; --act-rgb: 19 146 94; --act-claro: #b8e6cf; --act-oscuro: #0d4f38; }
+.area-ventas { --act: #10b981; --act-rgb: 16 185 129; --act-claro: #a7f3d0; --act-oscuro: #047857; }
+.area-domicilios { --act: #0891b2; --act-rgb: 8 145 178; --act-claro: #a5f3fc; --act-oscuro: #0e7490; }
+.area-analisis { --act: #3b82f6; --act-rgb: 59 130 246; --act-claro: #bfdbfe; --act-oscuro: #1d4ed8; }
+.area-seguridad { --act: #f59e0b; --act-rgb: 245 158 11; --act-claro: #fde68a; --act-oscuro: #92400e; }
+.area-administracion { --act: #64748b; --act-rgb: 100 116 139; --act-claro: #cbd5e1; --act-oscuro: #334155; }
+
+/* Inicio: accesos rápidos */
+.atajos { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0 0 1.4rem; }
+.atajo {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.55rem 1rem; border-radius: 10px;
+  background: var(--blanco); border: 1px solid var(--borde); box-shadow: var(--sombra);
+  color: var(--tinta); font-weight: 600; text-decoration: none;
+  transition: transform 0.15s, border-color 0.15s;
+}
+.atajo:hover { transform: translateY(-1px); border-color: var(--verde-600); color: var(--verde-700); }
+.atajo:focus-visible { outline: 3px solid var(--verde-200); outline-offset: 2px; }
+
+/* Guía de presentación: chip de criterio en la tabla y requisitos de cada actividad */
+.chip-criterio {
+  display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; white-space: nowrap;
+  font-size: 0.8rem; font-weight: 600;
+  background: rgb(var(--act-rgb, 100 116 139) / 12%); color: var(--act-oscuro, var(--tinta));
+  border: 1px solid rgb(var(--act-rgb, 100 116 139) / 35%);
+}
+.titulo-seccion-guia { margin: 1.6rem 0 0.8rem; font-size: 1.2rem; }
+.actividad-pagina-requisitos { display: grid; gap: 0.35rem; padding-top: 0.6rem; border-top: 1px solid rgb(var(--act-rgb) / 20%); }
+.actividad-pagina-requisitos .chip-pagina { justify-self: start; }
+.actividad-pagina-requisitos ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.2rem; font-size: 0.86rem; color: var(--texto-suave); }
+.requisito-texto { margin: 0 0 0.4rem; }
+.enlaces-requisito { align-items: center; }
+.enlaces-requisito .chip-criterio, .enlaces-requisito .chip-pagina { white-space: normal; }
+.tabla td.requisito-detalle { white-space: normal; }
+
+/* Pie del menú: usuario + estado de la API + cerrar sesión, en una tarjeta. */
+.pie-sesion {
+  margin-top: auto;
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.5rem 0.55rem;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 18%);
+}
+.pie-avatar {
+  position: relative; flex: none;
+  width: 2.1rem; height: 2.1rem; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--verde-600); color: #fff; font-size: 0.8rem; font-weight: 700;
+}
+/* Punto de estado de la API en la esquina del avatar. */
+.pie-avatar::after {
+  content: ""; position: absolute; right: -1px; bottom: -1px;
+  width: 0.65rem; height: 0.65rem; border-radius: 50%;
+  background: #9aa; border: 2px solid var(--verde-900);
+}
+.pie-avatar.ok::after { background: #4ade80; }
+.pie-avatar.error::after { background: #f87171; }
+.pie-datos { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+.pie-datos strong { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pie-datos small { font-size: 0.72rem; color: var(--verde-200); text-transform: capitalize; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pie-estado { text-transform: none; }
+.pie-salir {
+  flex: none; width: 2rem; height: 2rem; border-radius: 8px;
+  display: grid; place-items: center;
+  border: 0; background: transparent; color: #e8f6ef; font-size: 1.05rem; cursor: pointer;
+}
+.pie-salir:hover { background: rgb(255 255 255 / 10%); }
+.pie-salir:focus-visible { outline: 3px solid var(--verde-200); outline-offset: 2px; }
+@media (max-width: 860px) {
+  .pie-sesion { margin-top: 0; background: transparent; padding: 0; }
+  .pie-datos { display: none; }
+}

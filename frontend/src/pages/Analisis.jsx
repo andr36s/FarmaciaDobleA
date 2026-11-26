@@ -14,7 +14,6 @@ import {
 import { obtenerBenchmark } from "../api/cliente.js";
 import { entero } from "../utils/formato.js";
 import { SERIES, TEXTO_SUAVE, REJILLA, ejeProps, tooltipProps, leyendaProps } from "../utils/graficas.js";
-import BannerActividad from "../components/BannerActividad.jsx";
 
 const TAMANOS_INICIALES = "10, 100, 1000, 10000";
 const N_MAXIMO = 200000;
@@ -44,14 +43,6 @@ function etiquetaFinal(texto, total) {
     );
   };
 }
-
-// Requisitos de la Actividad 1 que se cumplen en esta página.
-const REQUISITOS = [
-  "Benchmark con diferentes tamaños de n",
-  "Comparativa de operaciones reales vs teóricas",
-  "Identificación de complejidades Big O",
-  "Sumatoria del caso promedio",
-];
 
 export default function Analisis() {
   const [tamanosTexto, setTamanosTexto] = useState(TAMANOS_INICIALES);
@@ -118,7 +109,6 @@ export default function Analisis() {
         </div>
       </header>
 
-      <BannerActividad actividad={1} requisitos={REQUISITOS} />
 
       <form className="panel filtros" onSubmit={enviar}>
         <label className="etiqueta-campo">

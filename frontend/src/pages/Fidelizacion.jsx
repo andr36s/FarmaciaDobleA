@@ -17,18 +17,9 @@ import {
 import { obtenerProgresion } from "../api/cliente.js";
 import { entero } from "../utils/formato.js";
 import { SERIES, TEXTO_SUAVE, REJILLA, ejeProps, tooltipProps } from "../utils/graficas.js";
-import BannerActividad from "../components/BannerActividad.jsx";
 
 const SEMANAS_POR_MES = 52 / 12; // ≈ 4,33
 const meses = (semanas) => (semanas / SEMANAS_POR_MES).toLocaleString("es-CO", { maximumFractionDigits: 1 });
-
-// Requisitos de la Actividad 1 que se cumplen en esta página.
-const REQUISITOS = [
-  "Progresión aritmética aₙ = a₁ + (n-1)d",
-  "Cálculo de semana para cada umbral",
-  "Sumatoria Sₙ = n/2 × (a₁ + aₙ)",
-  "Descuentos por umbral (5 %, 10 %, 15 %) y comparación con el acumulado",
-];
 
 export default function Fidelizacion() {
   const [a1, setA1] = useState("2");
@@ -73,7 +64,6 @@ export default function Fidelizacion() {
         </div>
       </header>
 
-      <BannerActividad actividad={1} requisitos={REQUISITOS} />
 
       <form className="panel filtros" onSubmit={enviar}>
         <label className="etiqueta-campo">

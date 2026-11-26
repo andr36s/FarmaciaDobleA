@@ -1,6 +1,6 @@
 // ── Explicación de cada página (barra "¿Cómo funciona?") ─────────
 // Una entrada por ruta. Campos:
-//   criterio     id de utils/criterios.js (sección del menú y color)
+//   criterio     id de utils/criterios.js (a qué criterio del docente responde)
 //   resumen      qué hace la página, en una frase
 //   pasos        el proceso, en pocos pasos
 //   complejidad  (opcional) Big O y por qué

@@ -1,6 +1,6 @@
 // ── Barra "¿Cómo funciona?" ──────────────────────────────────────
 // Va arriba de cada página (la pone Layout). Muestra dónde estás
-// (criterio del docente › página) y, al desplegarla, la explicación de
+// (área › página) y, al desplegarla, la explicación de
 // utils/explicaciones.js: proceso, complejidad, dónde está el código y la
 // pregunta probable del profesor. Si se deja abierta, sigue abierta al
 // cambiar de página (útil en la sustentación).
@@ -8,8 +8,7 @@
 import { useId, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { explicacionDe } from "../utils/explicaciones.js";
-import { criterio } from "../utils/criterios.js";
-import { RUTAS } from "../rutas.js";
+import { RUTAS, SECCIONES } from "../rutas.js";
 
 const CLAVE = "fda_explicacion_abierta";
 
@@ -28,8 +27,8 @@ export default function ComoFunciona() {
 
   const explicacion = explicacionDe(pathname);
   if (!explicacion) return null; // Inicio, Guía: no llevan barra
-  const c = criterio(explicacion.criterio);
   const pagina = RUTAS.find((r) => r.path === pathname);
+  const area = SECCIONES.find((s) => s.id === pagina?.seccion) ?? SECCIONES[0];
 
   function alternar() {
     setAbierta((a) => {
@@ -43,18 +42,18 @@ export default function ComoFunciona() {
   }
 
   return (
-    <section className={`como-funciona crit-${c.id}`} aria-label="Explicación de la página">
+    <section className={`como-funciona area-${area.id}`} aria-label="Explicación de la página">
       <div className="cf-fila">
         <p className="cf-miga">
           <span>
-            {c.icono} {c.nombre} · {c.peso} %
+            {area.icono} {area.titulo}
           </span>
           <span aria-hidden="true">›</span>
           <strong>{pagina?.etiqueta}</strong>
         </p>
         <button type="button" className="cf-boton" aria-expanded={abierta} aria-controls={idCuerpo} onClick={alternar}>
           {abierta ? "Ocultar explicación" : "¿Cómo funciona?"}
-          <span className="banner-flecha" aria-hidden="true">▾</span>
+          <span className="cf-flecha" aria-hidden="true">▾</span>
         </button>
       </div>
 
