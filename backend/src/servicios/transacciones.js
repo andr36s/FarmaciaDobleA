@@ -12,6 +12,8 @@
 //
 // Estado de la transacción: rechazada (hash inválido) > sospechosa (alguna
 // otra anomalía) > procesada (ninguna).
+// 5. (Proyecto final) Después de guardarla, el modelo de IA la clasifica en
+//    segundo plano (ia/clienteML.js): si dice fraude, anomalía IA_FRAUDE.
 //
 // La ventana usa la FECHA DE LA TRANSACCIÓN (campo date), no la hora de
 // llegada a la API. Así el resultado no depende de la latencia de la red y
@@ -29,6 +31,7 @@ import { fechaLocalISO } from "../utils/fechas.js";
 import { VENTANA_SEGUNDOS, LIMITE_VENTANA, LIMITES_HORARIO } from "../config/parametros.js";
 import Transaccion from "../models/Transaccion.js";
 import Anomalia from "../models/Anomalia.js";
+import { clasificarEnSegundoPlano } from "../ia/clienteML.js";
 
 const ventana = new VentanaDeslizante(VENTANA_SEGUNDOS);
 
@@ -209,8 +212,8 @@ export function aplicarReglas(txn, ventanaUsuarios, enFranja, limiteVentana = LI
  * { transaccion, anomalia, anomalias, estado }, donde "anomalia" es la más
  * grave (o null) y "anomalias" todas las detectadas.
  */
-export function procesarTransaccion(datos) {
-  return enSerie(async () => {
+export function procesarTransaccion(datos, { clasificar = true } = {}) {
+  const resultado = enSerie(async () => {
     const { firmados, ...txn } = validarEntrada(datos);
     if (await Transaccion.exists({ idTxn: txn.idTxn })) {
       throw errorHttp(409, `Ya existe una transacción con idTxn ${txn.idTxn}`);
@@ -246,6 +249,10 @@ export function procesarTransaccion(datos) {
       estado,
     };
   });
+  // Proyecto final: el modelo de IA la clasifica DESPUÉS de responder, sin
+  // hacer esperar al emisor. Si el servicio de IA está apagado, se omite.
+  if (clasificar) resultado.then((r) => clasificarEnSegundoPlano(r.transaccion)).catch(() => {});
+  return resultado;
 }
 
 /** Vacía la ventana en memoria (el seed la reinicia antes de reprocesar). */

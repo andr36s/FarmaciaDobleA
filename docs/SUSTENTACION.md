@@ -331,7 +331,7 @@ Saca el **tope** de la pila (LIFO) y lo revierte:
 6. **Análisis:** ejecutar el benchmark, cambiar a escala logarítmica y leer la explicación con la sumatoria.
 7. **Fidelización y Predicción:** semanas 21, 36 y 60; recta de regresión y predicción a 7 días.
 8. **Seguridad (fraude):** en *Transacciones* pulsar *Simular ráfaga ×3* (la tercera sale como POSIBLE_FRAUDE) y enviar una con *Simular alteración* (HASH_INVALIDO); luego ver el tablero de *Seguridad*.
-9. Terminal: `npm test` → 88 pruebas pasan.
+9. Terminal: `npm test` → 118 pruebas pasan.
 
 ---
 
@@ -407,3 +407,48 @@ La ventana vive en memoria, como la pila del despacho: al reiniciar empieza vac�
 
 **5. ¿Qué hora se usa para la ventana y por qué la tercera transacción es la marcada?**
 Se usa la **fecha de la transacción** (`date`), no la hora a la que llega a la API. Así el resultado no depende de la latencia de la red y el seed puede reprocesar pagos pasados con el mismo resultado. La fecha va dentro de la firma HMAC: si alguien la cambia para esquivar la ventana, el hash deja de coincidir y la transacción se rechaza como `HASH_INVALIDO`. La regla dice "3 o más en la ventana", así que el primer y el segundo pago todavía son legítimos y la anomalía nace con el **tercero**, el que completa la ráfaga. Un cuarto pago dentro de la ventana también se marca, con `cantidad_transacciones = 4`. El límite es inclusivo: un pago que está exactamente a 3 s (3000 ms) del más reciente todavía cuenta.
+
+---
+
+## 11. Proyecto final
+
+Antes de la demo: tres terminales (backend, frontend y `python servicio.py` en `ml/`), `npm run seed:todo` y entrar como `admin@farmaciadoblea.co`.
+
+### 11.1 Gómez — operación, integridad y base de datos
+
+| Tema | Dónde | Qué explicar |
+|---|---|---|
+| Login JWT | `operacion/tokens.js`, `middlewares/autenticar.js` | El token es `cabecera.payload.firma`; la firma es HMAC-SHA256 con `JWT_SECRET` (la misma idea que la firma de las transacciones). Si alguien cambia `rol: "admin"` en el payload, la firma no cuadra → 401. Se fija `algorithms: ["HS256"]` para rechazar `alg: none`. En cada petición se vuelve a leer el usuario: desactivarlo corta su acceso aunque el token no haya vencido. |
+| Contraseñas | `operacion/usuarios.js` | bcrypt con costo 10 (2¹⁰ rondas): lento a propósito. Si el correo no existe se compara igual contra un hash señuelo, para que el tiempo de respuesta no revele qué correos existen. |
+| Permisos | `middlewares/autorizar.js`, `app.js` | `autorizar("admin","empleado")` responde 403. El backend manda: ocultar el menú es solo comodidad. |
+| Inventario | `operacion/inventario.js` | `updateOne({ codigo, stock: { $gte: cantidad } }, { $inc: { stock: -cantidad } })`: MongoDB revisa y resta en una operación atómica, así dos pedidos simultáneos no dejan stock negativo. Si un ítem no alcanza, se devuelven los ya descontados (todo o nada). |
+| Consecutivos | `models/Contador.js` | `findOneAndUpdate` + `$inc` es atómico: dos facturas a la vez nunca reciben el mismo número. |
+| Hash encadenado | `integridad/cadena.js` | Cada factura firma sus datos **y** el hash de la anterior. Alterar un total rompe su hash; borrar una factura rompe el `hashAnterior` de la siguiente. Verificar es un recorrido O(n). Anular no rompe la cadena porque los campos de anulación no se firman. |
+
+**Demo (3 min):** entrar como cliente1 → hacer un pedido web → como empleado1 facturarlo y registrar el pago con un comprobante → la transacción aparece en *Transacciones*. Como admin, *Integridad* → "Verificar cadenas" (válida); alterar una factura en `mongosh` y verificar otra vez (muestra el número roto).
+
+### 11.2 Solorzano — algoritmos, IA y limpieza
+
+| Tema | Dónde | Qué explicar |
+|---|---|---|
+| Ordenamientos | `algoritmos/ordenamientos.js` | Burbuja e inserción O(n²): doblar n cuadruplica el trabajo (lo prueba `inteligencia.test.js`). Merge sort O(n log n) de abajo hacia arriba (sin recursión). Quick sort con mediana de tres y pila explícita: no cae en O(n²) con listas ordenadas. Conteo O(n + k): no compara. |
+| Tiempos | `algoritmos/tiempos.js` | Mediana de 5 corridas sobre la **misma** lista; los O(n²) se omiten para n > 20.000. En escala logarítmica, una pendiente mayor = crecimiento más rápido. |
+| Ranking | `algoritmos/ranking.js` | Conteo en un `Map` O(m) y top-k con un montículo de mínimos O(p log k): la raíz es el peor del top; un producto nuevo solo entra si le gana. |
+| Perfiles | `analisis/perfilUsuario.js` | Simple Statistics: media, desviación muestral, cuartiles. IQR = Q3 − Q1; atípico si sale de [Q1 − 1,5·IQR, Q3 + 1,5·IQR] **de ese usuario**. Score 0–100 con cuatro señales saturadas. |
+| Calidad | `calidad/reglas.js`, `calidad/limpieza.js` | Cinco tipos de problema. Corregible (espacios, mayúsculas, "debito" → "Débito", teléfono con guiones) vs. rechazado (teléfono de 5 dígitos, comuna inexistente, monto 0): lo segundo necesita a una persona. Un duplicado solo se borra si nadie lo referencia. |
+| Modelo de IA | `ml/`, `ia/clienteML.js`, `ia/caracteristicas.js` | Las características se calculan con el historial **anterior** del usuario (búsqueda binaria sobre sus fechas). La red: Normalization → 32 → 16 → 1 (sigmoide = probabilidad). `class_weight` compensa que solo ~8 % son fraude. El umbral se elige maximizando F1 en validación y las métricas se reportan en prueba (datos nunca vistos). |
+
+**Demo (3 min):** *Benchmark* → medir 1.000, 5.000, 20.000 y 100.000 en escala logarítmica. *Perfiles* → alerta de empleado2 (anula ~10 %) y un monto atípico con su diagrama de caja. *Calidad* → limpiar y ver cómo bajan los corregibles. *Modelo IA* → matriz de confusión, "Clasificar pendientes" y clasificar la transacción 510 (valor 250 millones).
+
+### 11.3 Preguntas probables
+
+**¿Por qué no basta con ocultar el menú?** Porque cualquiera puede llamar a la API con `curl`. El backend valida el token y el rol en cada petición.
+
+**¿Qué pasa si el servicio de IA se cae?** `clienteML.js` espera máximo 2 s; la transacción queda con `clasificacionIA: null` y las tres reglas siguen funcionando. Se clasifica después con "Clasificar pendientes".
+
+**¿Por qué recall y no solo accuracy?** Con 8 % de fraude, decir siempre "normal" da 92 % de accuracy y no detecta nada. Recall mide cuántos fraudes se detectan; precision, cuántas alarmas eran ciertas. F1 equilibra ambas.
+
+**¿De dónde salen los datos de entrenamiento?** De un generador sintético con los patrones conocidos (ráfagas, montos atípicos, cuenta tomada, firma inválida) más casos difíciles. Al reentrenar se suman las transacciones reales etiquetadas por las reglas.
+
+**¿El hash encadenado no es lo mismo que la firma de las transacciones?** Usa la misma función HMAC, pero agrega `hashAnterior`: no solo detecta que un documento cambió, también que falta uno o que se reordenaron.
+

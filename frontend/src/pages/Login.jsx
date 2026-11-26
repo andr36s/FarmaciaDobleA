@@ -4,29 +4,34 @@
 // (location.state.desde) o a "/".
 
 import { useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
+import { RUTAS } from "../rutas.js";
 
 export default function Login() {
-  const { iniciarSesion, autenticado, cargando } = useAuth();
-  const navegar = useNavigate();
+  const { iniciarSesion, autenticado, cargando, usuario } = useAuth();
   const ubicacion = useLocation();
-  const destino = ubicacion.state?.desde ?? "/";
+  const pendiente = ubicacion.state?.desde ?? "/";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
-  if (!cargando && autenticado) return <Navigate to={destino} replace />;
+  // Con la sesión abierta se va a la página pendiente; si no es para su rol
+  // (p. ej. otro usuario la dejó abierta antes de salir), al inicio.
+  if (!cargando && autenticado) {
+    const ruta = RUTAS.find((r) => r.path === pendiente);
+    const permitida = !ruta || ruta.roles.includes(usuario.rol);
+    return <Navigate to={permitida ? pendiente : "/"} replace />;
+  }
 
   async function entrar(evento) {
     evento.preventDefault();
     setEnviando(true);
     setError(null);
     try {
-      await iniciarSesion(email, password);
-      navegar(destino, { replace: true });
+      await iniciarSesion(email, password); // al abrirse la sesión, el Navigate de arriba redirige
     } catch (e) {
       setError(e.message);
     } finally {

@@ -3,6 +3,8 @@ import Pedido from "../models/Pedido.js";
 import { benchmark, TAMANOS_POR_DEFECTO } from "../algoritmos/benchmark.js";
 import { progresion } from "../analisis/progresion.js";
 import { regresion, DIAS_FUTUROS_POR_DEFECTO } from "../analisis/regresion.js";
+import { benchmarkTiempos, TAMANOS_TIEMPOS, N_MAXIMO_TIEMPOS } from "../algoritmos/tiempos.js";
+import { rankingProductos } from "../algoritmos/ranking.js";
 import { errorHttp } from "../utils/errorHttp.js";
 import { fechaLocalISO } from "../utils/fechas.js";
 
@@ -69,6 +71,34 @@ router.get("/regresion", async (req, res) => {
   }));
 
   res.json(regresion(puntos, dias, hoy));
+});
+
+// ── Proyecto final (Solorzano, docs/CONTRATOS.md §5) ──
+
+// GET /api/analisis/tiempos?n=1000,5000,20000
+// → { filas: [{ n, algoritmo, complejidad, ms (mediana de 5), ops }], entorno }
+router.get("/tiempos", (req, res) => {
+  const tamanos = leerLista(req.query.n, TAMANOS_TIEMPOS, "n");
+  if (tamanos.length > 6) throw errorHttp(400, "Máximo 6 tamaños por ejecución");
+  if (tamanos.some((n) => !Number.isInteger(n) || n < 1 || n > N_MAXIMO_TIEMPOS)) {
+    throw errorHttp(400, `Cada n debe ser un entero entre 1 y ${N_MAXIMO_TIEMPOS}`);
+  }
+  res.json(benchmarkTiempos(tamanos));
+});
+
+// GET /api/analisis/ranking?k=10&dias=30 → productos más vendidos (conteo + montículo)
+router.get("/ranking", async (req, res) => {
+  const k = req.query.k === undefined ? 10 : Number(req.query.k);
+  const dias = req.query.dias === undefined ? 30 : Number(req.query.dias);
+  if (!Number.isInteger(k) || k < 1 || k > 50) throw errorHttp(400, "k debe ser un entero entre 1 y 50");
+  if (!Number.isInteger(dias) || dias < 1 || dias > 365) throw errorHttp(400, "dias debe ser un entero entre 1 y 365");
+
+  const desde = new Date(Date.now() - dias * MS_DIA);
+  const pedidos = await Pedido.find(
+    { estado: { $ne: "cancelado" }, fechaCreacion: { $gte: desde } },
+    { items: 1 }
+  ).lean();
+  res.json({ dias, k, pedidos: pedidos.length, ...rankingProductos(pedidos, k) });
 });
 
 export default router;

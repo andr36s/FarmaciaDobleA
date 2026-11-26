@@ -167,3 +167,13 @@ Diseño limpio, colores verde farmacia, responsive básico. Todos los textos en 
 backend: dev (nodemon), start, seed, seed:txn, seed:todo, txn:vaciar (borra solo transacciones y anomalías, para la generación del docente), test. frontend: dev, build, lint.
 Pruebas: las de transacciones.test.js que usan Mongo trabajan sobre la base aparte "farmaciadoblea_test" (se borra al terminar) y se omiten si Mongo no responde.
 README con pasos de instalación y ejecución.
+
+## Proyecto final
+
+Contratos, dueños de archivos y matriz de permisos en docs/CONTRATOS.md (fuente de verdad). Resumen:
+
+- Gómez: middlewares/ (autenticar JWT, autorizar por rol), operacion/ (tokens, usuarios, catalogo, inventario, facturas, pagos), integridad/cadena.js (hash encadenado HMAC de facturas y pagos), páginas Login, operacion/*, Integridad.
+- Solorzano: algoritmos/ordenamientos.js, tiempos.js, ranking.js; analisis/perfilUsuario.js (Simple Statistics); calidad/ (reglas y limpieza); ia/ (caracteristicas y clienteML); ml/ (Python: Keras + FastAPI en 127.0.0.1:8000); páginas Benchmark, Perfiles, Calidad, ModeloIA, Panel.
+- frontend/src/rutas.js es la única fuente de rutas, menú y roles. Cada módulo pone sus llamadas en api/operacion.js o api/inteligencia.js.
+- Pruebas nuevas: test/operacion.test.js y test/inteligencia.test.js (sin Mongo ni servicio de IA).
+

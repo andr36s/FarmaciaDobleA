@@ -8,6 +8,9 @@
 // 3. Las procesa en orden cronológico con el MISMO servicio que usa la API,
 //    así las anomalías salen de las reglas reales (ventana deslizante y
 //    límites por franja) y no se inventan a mano.
+// 4. Proyecto final (Solorzano): 4 montos atípicos recientes (para los
+//    perfiles de Simple Statistics) y 12 registros con errores de digitación
+//    insertados directamente, sin pasar por la API (para el módulo de Calidad).
 
 import { fakerES as faker } from "@faker-js/faker";
 import { conectarDB, desconectarDB } from "../config/db.js";
@@ -23,6 +26,7 @@ const POR_RAFAGA = 3;
 const TOTAL_USUARIOS = 25;
 const DIAS = 7;
 const METODOS_PAGO = ["Tarjeta", "Efectivo", "Nequi", "Daviplata"];
+const ATIPICAS = 4; // montos de 900.000 a 2.000.000 en los últimos 3 días
 const MS_SEGUNDO = 1000;
 const MS_DIA = 24 * 60 * 60 * 1000;
 
@@ -90,11 +94,47 @@ function generarTransacciones(usuarios) {
     }
   }
 
+  // Montos atípicos: el usuario suele pagar hasta 200.000 y de pronto paga ~1,5 M.
+  for (let i = 0; i < ATIPICAS; i++) {
+    const fecha = new Date(aleatorio(ahora - 3 * MS_DIA, ahora - MS_SEGUNDO));
+    lista.push({ ...nuevaTransaccion(faker.helpers.arrayElement(usuarios), fecha), value: aleatorio(9000, 20000) * 100 });
+  }
+
   // idTxn secuencial en orden cronológico, y la firma de cada una.
   lista.sort((a, b) => a.date - b.date);
   return lista.map((t, i) => {
     const txn = { idTxn: i + 1, ...t };
     return { ...txn, hash: generarHash(txn) };
+  });
+}
+
+/**
+ * Registros con errores típicos de digitación o de integración, insertados
+ * DIRECTO en Mongo (la API los rechazaría o normalizaría). Los revisa y
+ * limpia el módulo de Calidad: correos con mayúsculas y espacios, métodos
+ * mal escritos, IP inválida, valor 0 o absurdo y un registro duplicado.
+ */
+function transaccionesSucias(usuarios, desdeId) {
+  const [a, b, c] = usuarios;
+  const hace = (horas) => new Date(Date.now() - horas * 60 * 60 * 1000);
+  const fechaDuplicada = hace(30);
+  const filas = [
+    { user: `  ${a.email.toUpperCase()} `, value: 45000, paymentMethod: "nequi", date: hace(50) },
+    { user: b.email.replace(/^./, (x) => x.toUpperCase()), value: 18000, paymentMethod: "TARJETA", date: hace(44) },
+    { user: c.email, value: 23000, paymentMethod: "debito", date: hace(40) },
+    { user: a.email, value: 31000, paymentMethod: "Daviplata ", date: hace(38) },
+    { user: b.email, value: 0, paymentMethod: "Efectivo", date: hace(36) },
+    { user: c.email, value: 250000000, paymentMethod: "Tarjeta", date: hace(34) },
+    { user: a.email, value: 52000, paymentMethod: "Bitcoin", date: hace(33) },
+    { user: b.email, value: 27000, paymentMethod: "Nequi", date: hace(32), ip: "999.10.1.300" },
+    { user: c.email, value: 64000, paymentMethod: "Efectivo", date: fechaDuplicada },
+    { user: c.email, value: 64000, paymentMethod: "Efectivo", date: fechaDuplicada }, // duplicado exacto
+    { user: "correo-sin-arroba", value: 15000, paymentMethod: "Efectivo", date: hace(28) },
+    { user: `${a.email} `, value: 12000, paymentMethod: "transferencia", date: hace(26) },
+  ];
+  return filas.map((f, i) => {
+    const txn = { idTxn: desdeId + i, ip: a.ip, ...f };
+    return { ...txn, hash: generarHash(txn), estado: "procesada" };
   });
 }
 
@@ -110,8 +150,13 @@ async function ejecutarSeed() {
 
   console.log(`Procesando ${lista.length} transacciones con las reglas de detección...`);
   for (const txn of lista) {
-    await procesarTransaccion(txn); // en orden: la ventana depende de la secuencia
+    // En orden: la ventana depende de la secuencia. Sin IA: el seed termina
+    // y cierra la conexión; se clasifican luego desde la página Modelo IA.
+    await procesarTransaccion(txn, { clasificar: false });
   }
+
+  const sucias = transaccionesSucias(usuarios, lista.length + 1);
+  await Transaccion.collection.insertMany(sucias); // sin validación de Mongoose, a propósito
 
   // ── Resumen ──
   const [porEstado, porTipo] = await Promise.all([
@@ -122,8 +167,10 @@ async function ejecutarSeed() {
 
   console.log("\n✅ Seed de transacciones completado");
   console.log(`   Usuarios:            ${usuarios.length}`);
-  console.log(`   Transacciones:       ${lista.length} (idTxn 1 a ${lista.length}, últimos ${DIAS} días)`);
+  console.log(`   Transacciones:       ${lista.length} (idTxn 1 a ${lista.length}, últimos ${DIAS} días) + ${sucias.length} con errores`);
   console.log(`   Ráfagas sembradas:   ${RAFAGAS} × ${POR_RAFAGA} = ${RAFAGAS * POR_RAFAGA} sospechosas`);
+  console.log(`   Montos atípicos:     ${ATIPICAS} (para los perfiles estadísticos)`);
+  console.log(`   Con errores:         ${sucias.length} (idTxn ${sucias[0].idTxn} a ${sucias.at(-1).idTxn}, para Calidad)`);
   console.log(`   Por estado:          ${resumen(porEstado)}`);
   console.log(`   Anomalías por tipo:  ${resumen(porTipo)}`);
 }

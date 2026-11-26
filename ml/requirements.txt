@@ -1,9 +1,9 @@
 # Microservicio de IA (Solorzano). Instalar dentro de ml/venv:
 #   python -m pip install -r requirements.txt
-# Fijar versiones exactas (pip freeze) en cuanto funcione en ambos equipos.
-tensorflow>=2.20
-numpy
-pandas
-scikit-learn
-fastapi
-uvicorn[standard]
+# Versiones probadas con Python 3.13 en Windows 11 (pip freeze, 25 nov 2026).
+tensorflow==2.21.0
+numpy==2.5.5
+pandas==3.1.1
+scikit-learn==1.9.1
+fastapi==0.165.0
+uvicorn[standard]==0.54.0

@@ -6,9 +6,10 @@ Contrato: [`docs/CONTRATOS.md` §5](../docs/CONTRATOS.md).
 | Archivo | Qué hace |
 |---|---|
 | `verificar_entorno.py` | Prueba de la hora 0: TensorFlow, normalización, guardar y cargar `.keras` |
-| `generar_datos.py` | (pendiente) Dataset sintético con patrones de fraude |
-| `entrenar.py` | (pendiente) Entrena, imprime métricas y guarda `modelos/fraude.keras` |
-| `servicio.py` | (pendiente) FastAPI: `/predecir`, `/metricas`, `/salud` |
+| `caracteristicas.py` | Convierte las 11 características del contrato en el vector de 22 números que recibe la red (log del monto, hora y día como seno/coseno, one-hot de método y canal) |
+| `generar_datos.py` | Dataset sintético de 20.000 transacciones (~8 % fraude): ráfagas, montos atípicos, cuenta tomada, firma inválida y casos difíciles |
+| `entrenar.py` | Red Keras (Normalization → 32 → 16 → 1), `class_weight` por el desbalance, umbral que maximiza F1 en validación; métricas en prueba; guarda `modelos/fraude.keras` y `modelos/metricas.json` |
+| `servicio.py` | FastAPI en 127.0.0.1:8000: `/salud`, `/metricas`, `/predecir`, `/reentrenar` |
 
 `modelos/` y `venv/` no se suben a Git: el modelo se regenera con `python entrenar.py`.
 
@@ -19,4 +20,10 @@ python -m venv venv
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python verificar_entorno.py
+python generar_datos.py
+python entrenar.py
+python servicio.py
 ```
+
+Resultado de referencia (20.000 sintéticas, 3.000 de prueba): accuracy 0,98 · precision 0,87 · recall 0,89 · F1 0,88.
+Al reentrenar desde la página **Modelo IA** se suman las transacciones reales etiquetadas por las reglas.

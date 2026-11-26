@@ -45,7 +45,7 @@ export default function Integridad() {
 
       <div className="panel">
         <h2>¿Cómo funciona?</h2>
-        <pre className="formula-bloque">
+        <pre className="formula-bloque" style={{ fontFamily: "Consolas, 'Courier New', monospace", whiteSpace: "pre", overflowX: "auto" }}>
 {`factura 1               factura 2               factura 3
 hashAnterior = 000…0 ┌► hashAnterior = h1   ┌► hashAnterior = h2
 hash = h1 ───────────┘  hash = h2 ──────────┘  hash = h3

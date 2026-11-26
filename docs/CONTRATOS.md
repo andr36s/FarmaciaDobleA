@@ -3,6 +3,14 @@
 Acuerdos entre **Gómez (Persona A)** y **Solorzano (Persona B)** para trabajar en paralelo sin pisarse.
 Si un contrato tiene que cambiar, **se avisa al otro antes del commit** y se actualiza este archivo en el mismo commit.
 
+> **Estado (25 nov 2026):** las dos partes están implementadas según este contrato; las páginas provisionales y los routers 501 ya no existen.
+> Rutas que se agregaron por encima del contrato (no cambian ninguna existente):
+> `PATCH /api/auth/yo` `{ nombre }` · `PATCH /api/pedidos/:codigo/cancelar` · `PATCH /api/productos/:codigo/stock` `{ ajuste }` ·
+> `GET /api/pagos/:numero/comprobante` · `GET /api/analisis/ranking` · `GET /api/perfiles/usuarios` · `GET /api/calidad/ultima` ·
+> `GET /api/ia/clasificadas` · `POST /api/ia/clasificar-pendientes`. El microservicio de IA expone además `POST /reentrenar`.
+> Decisiones tomadas al implementar: un pedido de canal **tienda** queda entregado y no entra a la cola; cancelar devuelve el stock;
+> las alertas de perfiles se calculan al consultar (no se guardan como Anomalia, porque ANULACIONES_EXCESIVAS no tiene transacción).
+
 | | Gómez (A) | Solorzano (B) |
 |---|---|---|
 | Criterios | Operativos 15 · Integridad 10 · BD 5 | Algoritmos 30 · IA 30 · Limpieza 10 |

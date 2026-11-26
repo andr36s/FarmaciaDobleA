@@ -868,3 +868,5 @@ a { color: inherit; }
 .barra-prob { height: 8px; border-radius: 999px; background: var(--fondo); overflow: hidden; min-width: 80px; }
 .barra-prob > span { display: block; height: 100%; background: var(--verde-600); }
 .barra-prob.alta > span { background: var(--rojo); }
+.fila-formulario-ancha { display: flex; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+.fila-formulario-ancha .etiqueta-campo { flex: 1 1 320px; }
