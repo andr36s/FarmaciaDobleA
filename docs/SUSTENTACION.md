@@ -331,7 +331,7 @@ Saca el **tope** de la pila (LIFO) y lo revierte:
 6. **Análisis:** ejecutar el benchmark, cambiar a escala logarítmica y leer la explicación con la sumatoria.
 7. **Fidelización y Predicción:** semanas 21, 36 y 60; recta de regresión y predicción a 7 días.
 8. **Seguridad (fraude):** en *Transacciones* pulsar *Simular ráfaga ×3* (la tercera sale como POSIBLE_FRAUDE) y enviar una con *Simular alteración* (HASH_INVALIDO); luego ver el tablero de *Seguridad*.
-9. Terminal: `npm test` → 72 pruebas pasan.
+9. Terminal: `npm test` → 88 pruebas pasan.
 
 ---
 

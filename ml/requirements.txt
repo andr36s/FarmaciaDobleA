@@ -1,0 +1,9 @@
+# Microservicio de IA (Solorzano). Instalar dentro de ml/venv:
+#   python -m pip install -r requirements.txt
+# Fijar versiones exactas (pip freeze) en cuanto funcione en ambos equipos.
+tensorflow>=2.20
+numpy
+pandas
+scikit-learn
+fastapi
+uvicorn[standard]

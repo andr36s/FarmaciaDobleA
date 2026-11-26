@@ -1,6 +1,15 @@
 import mongoose from "mongoose";
 
-export const TIPOS_ANOMALIA = ["POSIBLE_FRAUDE", "HASH_INVALIDO", "LIMITE_HORARIO"];
+// Los tres primeros los generan las reglas de la Actividad 3; los demás son
+// del proyecto final (docs/CONTRATOS.md §5): Simple Statistics y el modelo de IA.
+export const TIPOS_ANOMALIA = [
+  "POSIBLE_FRAUDE",
+  "HASH_INVALIDO",
+  "LIMITE_HORARIO",
+  "ATIPICO_MONTO",
+  "ANULACIONES_EXCESIVAS",
+  "IA_FRAUDE",
+];
 export const NIVELES_ANOMALIA = ["bajo", "medio", "alto", "critico"];
 export const ESTADOS_ANOMALIA = ["abierta", "revisada", "descartada"];
 

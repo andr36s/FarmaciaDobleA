@@ -5,10 +5,14 @@
 // 3. Genera 200 clientes con faker.
 // 4. Genera los pedidos de los últimos 30 días con tendencia creciente
 //    (para la regresión lineal) y 15 pedidos pendientes de hoy (para la cola).
+// 5. Proyecto final: categorías, stock, canal de los pedidos y usuarios de
+//    demo con contraseña (docs/CONTRATOS.md §2). Las facturas y los pagos los
+//    agrega Gómez en generarFacturasYPagos().
 
 import { fakerES as faker } from "@faker-js/faker";
+import bcrypt from "bcryptjs";
 import { conectarDB, desconectarDB } from "../config/db.js";
-import { CONFIG_POR_DEFECTO, CODIGO_INICIAL_PEDIDO } from "../config/parametros.js";
+import { CONFIG_POR_DEFECTO, CODIGO_INICIAL_PEDIDO, BCRYPT_COSTO } from "../config/parametros.js";
 import { NODOS, ARISTAS, PRODUCTOS } from "./fijos.js";
 import Producto from "../models/Producto.js";
 import Cliente from "../models/Cliente.js";
@@ -17,8 +21,37 @@ import Entrega from "../models/Entrega.js";
 import Nodo from "../models/Nodo.js";
 import Arista from "../models/Arista.js";
 import Config from "../models/Config.js";
+import Usuario from "../models/Usuario.js";
+import Categoria from "../models/Categoria.js";
+import Factura from "../models/Factura.js";
+import Pago from "../models/Pago.js";
+import Contador from "../models/Contador.js";
 
 const TOTAL_CLIENTES = 200;
+const STOCK_MIN = 40;
+const STOCK_MAX = 200;
+// Canal de los pedidos históricos. Los pendientes de hoy son "domicilio",
+// porque van a la cola de despacho (Dijkstra).
+const CANALES_HISTORICOS = [
+  { value: "domicilio", weight: 5 },
+  { value: "tienda", weight: 3 },
+  { value: "web", weight: 2 },
+  { value: "telefono", weight: 1 },
+];
+
+// Usuarios de demo (docs/CONTRATOS.md §2). Solo para desarrollo y sustentación.
+const USUARIOS_DEMO = [
+  { email: "admin@farmaciadoblea.co", nombre: "Administrador", rol: "admin", password: "Admin123*" },
+  { email: "empleado1@farmaciadoblea.co", nombre: "Empleado Uno", rol: "empleado", password: "Empleado123*" },
+  { email: "empleado2@farmaciadoblea.co", nombre: "Empleado Dos", rol: "empleado", password: "Empleado123*" },
+  ...[1, 2, 3].map((n) => ({
+    email: `cliente${n}@farmaciadoblea.co`,
+    nombre: `Cliente ${n}`,
+    rol: "cliente",
+    password: "Cliente123*",
+    clienteCodigo: n,
+  })),
+];
 const DIAS_HISTORICOS = 30;
 const PEDIDOS_PENDIENTES = 15;
 const MS_HORA = 60 * 60 * 1000;
@@ -117,6 +150,11 @@ function generarPedidos(clientes) {
     pedidos.push(generarPedido(clientes, "pendiente", fechaEntre(corteHoy, ahora)));
   }
 
+  // Canal: los entregados se reparten entre los cuatro; los pendientes van a domicilio.
+  for (const p of pedidos) {
+    p.canal = p.estado === "pendiente" ? "domicilio" : faker.helpers.weightedArrayElement(CANALES_HISTORICOS);
+  }
+
   // Códigos secuenciales en orden de fechaCreacion: así la lista ordenada
   // por código también está ordenada por fecha (sirve para búsqueda binaria y la cola).
   pedidos.sort((a, b) => a.fechaCreacion - b.fechaCreacion);
@@ -127,16 +165,54 @@ function generarPedidos(clientes) {
   return { pedidos, pedidosPorDia };
 }
 
+/** Una Categoria por cada texto distinto de PRODUCTOS[].categoria. */
+async function crearCategorias() {
+  const nombres = [...new Set(PRODUCTOS.map((p) => p.categoria))].sort();
+  const categorias = await Categoria.insertMany(nombres.map((nombre) => ({ nombre })));
+  return new Map(categorias.map((c) => [c.nombre, c._id]));
+}
+
+/** Usuarios de demo con la contraseña hasheada (bcryptjs, nunca en texto plano). */
+async function crearUsuariosDemo() {
+  const usuarios = await Promise.all(
+    USUARIOS_DEMO.map(async ({ password, ...datos }) => ({
+      ...datos,
+      passwordHash: await bcrypt.hash(password, BCRYPT_COSTO),
+    }))
+  );
+  return Usuario.insertMany(usuarios);
+}
+
+/**
+ * TODO(Gómez): facturas (consecutivo, IVA, descuentos, algunas anuladas) y
+ * pagos con hash encadenado para los pedidos entregados. Solorzano necesita
+ * anulaciones y descuentos por empleado para los perfiles de Simple Statistics.
+ * @returns {{ facturas: number, pagos: number }}
+ */
+// eslint-disable-next-line no-unused-vars
+async function generarFacturasYPagos(pedidos, usuarios) {
+  return { facturas: 0, pagos: 0 };
+}
+
 async function ejecutarSeed() {
   await conectarDB();
 
   console.log("🧹 Borrando colecciones...");
   await Promise.all(
-    [Producto, Cliente, Pedido, Entrega, Nodo, Arista, Config].map((m) => m.deleteMany({}))
+    [Producto, Cliente, Pedido, Entrega, Nodo, Arista, Config, Usuario, Categoria, Factura, Pago, Contador].map(
+      (m) => m.deleteMany({})
+    )
   );
 
   console.log("📦 Insertando datos fijos...");
-  await Producto.insertMany(PRODUCTOS);
+  const categoriaPorNombre = await crearCategorias();
+  await Producto.insertMany(
+    PRODUCTOS.map((p) => ({
+      ...p,
+      categoriaId: categoriaPorNombre.get(p.categoria),
+      stock: aleatorio(STOCK_MIN, STOCK_MAX),
+    }))
+  );
   await Nodo.insertMany(NODOS);
   await Arista.insertMany(ARISTAS);
   await Config.create(CONFIG_POR_DEFECTO);
@@ -148,8 +224,13 @@ async function ejecutarSeed() {
   const { pedidos, pedidosPorDia } = generarPedidos(clientes);
   await Pedido.insertMany(pedidos);
 
+  console.log("🔐 Creando usuarios de demo...");
+  const usuarios = await crearUsuariosDemo();
+  const { facturas, pagos } = await generarFacturasYPagos(pedidos, usuarios);
+
   const entregados = pedidos.filter((p) => p.estado === "entregado").length;
   const pendientes = pedidos.length - entregados;
+  const porRol = (rol) => usuarios.filter((u) => u.rol === rol).length;
 
   console.log("\n✅ Seed completado");
   console.log("───────────────────────────────────────");
@@ -162,6 +243,12 @@ async function ejecutarSeed() {
   console.log(`  • Pendientes hoy:  ${pendientes} (llenan la cola)`);
   console.log(`Códigos:             ${pedidos[0].codigo} a ${pedidos.at(-1).codigo}`);
   console.log(`Pedidos por día:     ${pedidosPorDia.join(", ")} (hoy incluye los pendientes)`);
+  console.log(`Categorías:          ${categoriaPorNombre.size}`);
+  console.log(
+    `Usuarios demo:       ${usuarios.length} (${porRol("admin")} admin, ` +
+      `${porRol("empleado")} empleados, ${porRol("cliente")} clientes; claves en docs/CONTRATOS.md)`
+  );
+  console.log(`Facturas / pagos:    ${facturas} / ${pagos}`);
   console.log(
     `Config:              sede=${CONFIG_POR_DEFECTO.sede}, ` +
       `${CONFIG_POR_DEFECTO.rendimientoKmL} km/L, $${CONFIG_POR_DEFECTO.precioLitroCOP}/L`

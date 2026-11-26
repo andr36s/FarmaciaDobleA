@@ -3,16 +3,47 @@
 // Si la API responde con error, se lanza un Error con el mensaje en español
 // que envía el backend (campo "error"), listo para mostrarlo en pantalla.
 
+//
+// Proyecto final (docs/CONTRATOS.md §2): la instancia "api" se exporta para
+// que cada módulo tenga su propio archivo (api/operacion.js de Gómez,
+// api/inteligencia.js de Solorzano) sin editar este.
+
 import axios from "axios";
 
-const api = axios.create({
+// Llave de localStorage donde AuthContext guarda el JWT.
+export const CLAVE_TOKEN = "fda_token";
+// Evento que se emite cuando el backend responde 401 (sesión vencida o inválida).
+export const EVENTO_SESION_EXPIRADA = "fda:sesion-expirada";
+
+export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL ?? "http://localhost:3000/api",
   timeout: 20000,
+});
+
+/** Token guardado, o null (localStorage puede fallar en modo privado). */
+export function leerToken() {
+  try {
+    return localStorage.getItem(CLAVE_TOKEN);
+  } catch {
+    return null;
+  }
+}
+
+// Si hay sesión, cada petición lleva "Authorization: Bearer <token>".
+api.interceptors.request.use((config) => {
+  const token = leerToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
 });
 
 api.interceptors.response.use(
   (respuesta) => respuesta.data,
   (error) => {
+    // Un 401 fuera del login significa que la sesión ya no sirve: AuthContext
+    // escucha este evento, cierra la sesión y lleva a /login.
+    if (error.response?.status === 401 && error.config?.url !== "/auth/login") {
+      window.dispatchEvent(new Event(EVENTO_SESION_EXPIRADA));
+    }
     const mensaje = error.response
       ? error.response.data?.error ?? `Error ${error.response.status}`
       : "No se pudo conectar con el servidor. ¿Está corriendo el backend (npm run dev)?";

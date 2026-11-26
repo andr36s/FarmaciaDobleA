@@ -2,24 +2,21 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { obtenerSalud } from "../api/cliente.js";
 import { actividadDeRuta } from "../utils/actividades.js";
-
-const ENLACES = [
-  { ruta: "/", texto: "Inicio", icono: "🏠" },
-  { ruta: "/despacho", texto: "Despacho", icono: "🛵", destacado: true },
-  { ruta: "/pedidos", texto: "Pedidos", icono: "📋" },
-  { ruta: "/mapa", texto: "Mapa", icono: "🗺️" },
-  { ruta: "/analisis", texto: "Análisis", icono: "📊" },
-  { ruta: "/fidelizacion", texto: "Fidelización", icono: "🎁" },
-  { ruta: "/prediccion", texto: "Predicción", icono: "📈" },
-  { ruta: "/transacciones", texto: "Transacciones", icono: "💳" },
-  { ruta: "/seguridad", texto: "Seguridad", icono: "🛡️" },
-];
+import { useAuth } from "../auth/AuthContext.jsx";
+import { RUTAS, SECCIONES } from "../rutas.js";
 
 const INTERVALO_SALUD_MS = 15000;
 
 /** Estructura general: barra lateral con navegación + contenido de la página. */
 export default function Layout() {
   const [conectado, setConectado] = useState(null); // null = comprobando
+  const { usuario, tieneRol, cerrarSesion } = useAuth();
+
+  // Menú: solo las páginas que el rol del usuario puede ver, agrupadas por sección.
+  const visibles = RUTAS.filter((r) => tieneRol(...r.roles));
+  const secciones = SECCIONES.map((s) => ({ ...s, rutas: visibles.filter((r) => r.seccion === s.id) })).filter(
+    (s) => s.rutas.length > 0
+  );
 
   // Consulta /api/salud periódicamente para mostrar si el backend responde.
   useEffect(() => {
@@ -48,24 +45,41 @@ export default function Layout() {
         </div>
 
         <nav className="menu">
-          {ENLACES.map((e) => {
-            const actividad = actividadDeRuta(e.ruta); // null en Inicio: no lleva chip
-            return (
-            <NavLink
-              key={e.ruta}
-              to={e.ruta}
-              end={e.ruta === "/"}
-              className={({ isActive }) =>
-                `menu-enlace${isActive ? " activo" : ""}${e.destacado ? " destacado" : ""}`
-              }
-            >
-              <span className="menu-icono" aria-hidden="true">{e.icono}</span>
-              {e.texto}
-              {actividad && <span className={`chip-act act-${actividad}`}>Act {actividad}</span>}
-            </NavLink>
-            );
-          })}
+          {secciones.map((s) => (
+            <div key={s.id} className="menu-seccion">
+              <span className="menu-seccion-titulo">{s.titulo}</span>
+              {s.rutas.map((e) => {
+                const actividad = actividadDeRuta(e.path); // null si no es de las Actividades 1–3
+                return (
+                  <NavLink
+                    key={e.path}
+                    to={e.path}
+                    end={e.path === "/"}
+                    className={({ isActive }) =>
+                      `menu-enlace${isActive ? " activo" : ""}${e.destacado ? " destacado" : ""}`
+                    }
+                  >
+                    <span className="menu-icono" aria-hidden="true">{e.icono}</span>
+                    {e.etiqueta}
+                    {actividad && <span className={`chip-act act-${actividad}`}>Act {actividad}</span>}
+                  </NavLink>
+                );
+              })}
+            </div>
+          ))}
         </nav>
+
+        {usuario && (
+          <div className="sesion">
+            <span>
+              <strong>{usuario.nombre}</strong>
+              <small>{usuario.rol}</small>
+            </span>
+            <button type="button" className="sesion-salir" onClick={cerrarSesion}>
+              Salir
+            </button>
+          </div>
+        )}
 
         <div className={`estado-api ${conectado === null ? "" : conectado ? "ok" : "error"}`}>
           <span className="punto" />

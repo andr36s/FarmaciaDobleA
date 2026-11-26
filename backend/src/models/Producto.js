@@ -7,6 +7,11 @@ const productoSchema = new mongoose.Schema(
     nombre: { type: String, required: true },
     categoria: { type: String, required: true },
     precio: { type: Number, required: true, min: 0 },
+    // Proyecto final (docs/CONTRATOS.md §4). "categoria" (texto) se conserva
+    // por compatibilidad con las Actividades 1–3.
+    categoriaId: { type: mongoose.Schema.Types.ObjectId, ref: "Categoria", default: null },
+    stock: { type: Number, default: 0, min: 0 },
+    stockMinimo: { type: Number, default: 5, min: 0 },
   },
   { versionKey: false }
 );

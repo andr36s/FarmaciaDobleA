@@ -818,3 +818,36 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ── Proyecto final: menú por secciones y sesión ─────────────────── */
+.menu { overflow-y: auto; min-height: 0; flex: 1; gap: 0.9rem; }
+.menu-seccion { display: flex; flex-direction: column; gap: 0.2rem; }
+.menu-seccion-titulo {
+  padding: 0 0.75rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--verde-200);
+  opacity: 0.8;
+}
+.sesion { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0 0.4rem; }
+.sesion strong { display: block; font-size: 0.9rem; }
+.sesion small { color: var(--verde-200); font-size: 0.75rem; text-transform: capitalize; }
+.sesion-salir {
+  border: 1px solid rgb(255 255 255 / 25%);
+  background: transparent;
+  color: #e8f6ef;
+  border-radius: 8px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+}
+.sesion-salir:hover { background: rgb(255 255 255 / 8%); }
+.sesion-salir:focus-visible { outline: 3px solid var(--verde-200); outline-offset: 2px; }
+@media (max-width: 860px) {
+  .menu { flex-direction: row; overflow: visible; }
+  .menu-seccion { flex-direction: row; }
+  .menu-seccion-titulo, .sesion small { display: none; }
+}

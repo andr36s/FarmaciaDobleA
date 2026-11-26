@@ -40,3 +40,18 @@ export const LIMITES_HORARIO = {
   tarde: Number(process.env.LIMITE_TARDE) || 6,
   noche: Number(process.env.LIMITE_NOCHE) || 3,
 };
+
+// ── Autenticación (proyecto final, ver docs/CONTRATOS.md §2) ──────
+// El valor por defecto solo sirve para desarrollo: en el .env debe ir uno propio.
+export const JWT_SECRET = process.env.JWT_SECRET || "cambia_esta_llave_jwt";
+export const JWT_EXPIRA = process.env.JWT_EXPIRA || "8h";
+export const BCRYPT_COSTO = 10; // rondas de bcryptjs (2^10 iteraciones)
+export const ROLES = ["admin", "empleado", "cliente"];
+
+// ── Facturación ──────────────────────────────────────────────────
+export const IVA = Number(process.env.IVA ?? 0.19);
+export const CANALES = ["tienda", "web", "telefono", "domicilio"];
+
+// ── Microservicio de IA (Python + Keras, carpeta ml/) ─────────────
+export const ML_URL = process.env.ML_URL || "http://127.0.0.1:8000";
+export const ML_TIMEOUT_MS = Number(process.env.ML_TIMEOUT_MS) || 2000;

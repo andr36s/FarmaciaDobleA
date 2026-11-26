@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { CANALES } from "../config/parametros.js";
 
 // Cada ítem guarda una copia del nombre y del precio al momento de la compra,
 // así el pedido no cambia si luego se modifica el catálogo.
@@ -27,6 +28,10 @@ const pedidoSchema = new mongoose.Schema(
       default: "pendiente",
     },
     fechaCreacion: { type: Date, default: Date.now },
+    // Proyecto final (docs/CONTRATOS.md §4).
+    canal: { type: String, enum: CANALES, default: "domicilio" },
+    empleadoId: { type: mongoose.Schema.Types.ObjectId, ref: "Usuario", default: null },
+    creadoPor: { type: mongoose.Schema.Types.ObjectId, ref: "Usuario", default: null },
   },
   { versionKey: false }
 );
