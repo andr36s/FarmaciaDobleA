@@ -3,7 +3,10 @@ import Pedido from "../models/Pedido.js";
 import * as despacho from "../servicios/despacho.js";
 import { busquedaLineal, busquedaBinaria } from "../algoritmos/busqueda.js";
 import { errorHttp } from "../utils/errorHttp.js";
+import { autorizar, esPersonal } from "../middlewares/autorizar.js";
 
+// Montado con autenticar (docs/CONTRATOS.md §3):
+//   personal → ve y gestiona todos · cliente → solo los suyos
 const router = Router();
 
 const ESTADOS = ["pendiente", "entregado", "cancelado"];
@@ -23,6 +26,8 @@ router.get("/", async (req, res) => {
   }
 
   const filtro = estado ? { estado } : {};
+  // Un cliente solo ve sus propios pedidos.
+  if (!esPersonal(req.usuario)) filtro.clienteCodigo = req.usuario.clienteCodigo ?? -1;
   const [total, pedidos] = await Promise.all([
     Pedido.countDocuments(filtro),
     Pedido.find(filtro).sort({ codigo: -1 }).limit(limite).lean(),
@@ -33,7 +38,7 @@ router.get("/", async (req, res) => {
 // GET /api/pedidos/buscar/:codigo?metodo=lineal|binaria
 // Trae TODOS los pedidos ordenados por código y ejecuta la búsqueda hecha a mano,
 // devolviendo cuántas comparaciones necesitó.
-router.get("/buscar/:codigo", async (req, res) => {
+router.get("/buscar/:codigo", autorizar("admin", "empleado"), async (req, res) => {
   const codigo = Number(req.params.codigo);
   if (!Number.isInteger(codigo)) throw errorHttp(400, "El código debe ser un número entero");
 
@@ -59,10 +64,18 @@ router.get("/buscar/:codigo", async (req, res) => {
   });
 });
 
-// POST /api/pedidos  body: { clienteCodigo, items: [{ productoCodigo, cantidad }] }
+// POST /api/pedidos  body: { clienteCodigo, canal?, items: [{ productoCodigo, cantidad }] }
+// El cliente no elige clienteCodigo ni canal: se toman de su sesión ("web").
 router.post("/", async (req, res) => {
-  const resultado = await despacho.crearPedido(req.body);
+  const resultado = await despacho.crearPedido(req.body, req.usuario);
   res.status(201).json(resultado);
+});
+
+// PATCH /api/pedidos/:codigo/cancelar → solo si sigue pendiente (cliente: los suyos)
+router.patch("/:codigo/cancelar", async (req, res) => {
+  const codigo = Number(req.params.codigo);
+  if (!Number.isInteger(codigo)) throw errorHttp(400, "El código debe ser un número entero");
+  res.json(await despacho.cancelarPedido(codigo, req.usuario));
 });
 
 export default router;

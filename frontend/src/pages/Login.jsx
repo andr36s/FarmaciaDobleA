@@ -1,19 +1,81 @@
 // ── Inicio de sesión ─────────────────────────────────────────────
 // Dueño: Gómez. Contrato: docs/CONTRATOS.md §2.
-// HORA 0: provisional. Implementación esperada: formulario de email y
-// contraseña → useAuth().iniciarSesion(); si sale bien, volver a la página
-// de location.state.desde (o a "/").
+// Si el login sale bien, vuelve a la página que se quería abrir
+// (location.state.desde) o a "/".
 
-import { Link } from "react-router-dom";
+import { useState } from "react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext.jsx";
 
 export default function Login() {
+  const { iniciarSesion, autenticado, cargando } = useAuth();
+  const navegar = useNavigate();
+  const ubicacion = useLocation();
+  const destino = ubicacion.state?.desde ?? "/";
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState(null);
+  const [enviando, setEnviando] = useState(false);
+
+  if (!cargando && autenticado) return <Navigate to={destino} replace />;
+
+  async function entrar(evento) {
+    evento.preventDefault();
+    setEnviando(true);
+    setError(null);
+    try {
+      await iniciarSesion(email, password);
+      navegar(destino, { replace: true });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   return (
-    <main className="contenido">
-      <div className="panel">
+    <main className="login">
+      <form className="panel formulario login-caja" onSubmit={entrar}>
+        <div className="marca login-marca">
+          <span className="marca-logo" aria-hidden="true">+</span>
+          <div>
+            <strong>FarmaciaDobleA</strong>
+            <small>Domicilios · Medellín</small>
+          </div>
+        </div>
         <h1>Iniciar sesión</h1>
-        <p className="texto-suave">El inicio de sesión está en construcción (Gómez).</p>
-        <Link to="/">Ir al inicio</Link>
-      </div>
+
+        <label className="etiqueta-campo">
+          Correo
+          <input
+            className="campo"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoFocus
+          />
+        </label>
+        <label className="etiqueta-campo">
+          Contraseña
+          <input
+            className="campo"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+        </label>
+
+        {error && <div className="aviso aviso-error">{error}</div>}
+        <button className="boton boton-primario boton-grande" disabled={enviando}>
+          {enviando ? "Entrando…" : "Entrar"}
+        </button>
+        <p className="texto-suave">Los usuarios de demostración están en docs/CONTRATOS.md.</p>
+      </form>
     </main>
   );
 }

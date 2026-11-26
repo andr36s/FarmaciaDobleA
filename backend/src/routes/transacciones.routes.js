@@ -3,9 +3,15 @@ import Transaccion from "../models/Transaccion.js";
 import Anomalia, { TIPOS_ANOMALIA, NIVELES_ANOMALIA, ESTADOS_ANOMALIA } from "../models/Anomalia.js";
 import * as transacciones from "../servicios/transacciones.js";
 import { errorHttp } from "../utils/errorHttp.js";
+import { autenticar } from "../middlewares/autenticar.js";
+import { autorizar } from "../middlewares/autorizar.js";
 
 // Se monta en /api, por eso aquí aparecen /transacciones y /anomalias.
+// Permisos por ruta (docs/CONTRATOS.md §3): POST /transacciones es pública
+// (la protege la firma HMAC; la usa el generador del docente); el resto es
+// solo para el personal.
 const router = Router();
+const personal = [autenticar, autorizar("admin", "empleado")];
 
 const ESTADOS_TXN = ["procesada", "sospechosa", "rechazada"];
 const LIMITE_POR_DEFECTO = 50;
@@ -36,12 +42,12 @@ router.post("/transacciones", async (req, res) => {
 // POST /api/transacciones/firmar  body: { user, value, paymentMethod }
 // Simula el terminal de pago: devuelve la transacción completa (idTxn, date,
 // ip) y firmada, lista para enviarla a POST /api/transacciones.
-router.post("/transacciones/firmar", async (req, res) => {
+router.post("/transacciones/firmar", ...personal, async (req, res) => {
   res.json(await transacciones.firmarTransaccion(req.body, req.ip));
 });
 
 // GET /api/transacciones?user=&estado=&desde=&hasta=&limite=  → las más recientes primero
-router.get("/transacciones", async (req, res) => {
+router.get("/transacciones", ...personal, async (req, res) => {
   const { user, estado, desde, hasta } = req.query;
   validarOpcion(estado, ESTADOS_TXN, "Estado");
   const limite = leerLimite(req.query.limite);
@@ -58,14 +64,14 @@ router.get("/transacciones", async (req, res) => {
 });
 
 // GET /api/transacciones/estadisticas?desde=&hasta=
-router.get("/transacciones/estadisticas", async (req, res) => {
+router.get("/transacciones/estadisticas", ...personal, async (req, res) => {
   const { desde, hasta } = req.query;
   res.json(await transacciones.estadisticas({ desde, hasta }));
 });
 
 // GET /api/anomalias?tipo=&nivel=&user=&estado=&desde=&hasta=&limite=  → las más recientes primero
 // desde/hasta filtran por la fecha de la transacción que originó la anomalía.
-router.get("/anomalias", async (req, res) => {
+router.get("/anomalias", ...personal, async (req, res) => {
   const { tipo, nivel, user, estado, desde, hasta } = req.query;
   validarOpcion(tipo, TIPOS_ANOMALIA, "Tipo");
   validarOpcion(nivel, NIVELES_ANOMALIA, "Nivel");
@@ -95,10 +101,14 @@ router.get("/anomalias", async (req, res) => {
 });
 
 // PATCH /api/anomalias/:id  body: { estado: "abierta" | "revisada" | "descartada" }
-router.patch("/anomalias/:id", async (req, res) => {
+// El empleado solo puede marcarla "revisada"; descartar o reabrir es del admin.
+router.patch("/anomalias/:id", ...personal, async (req, res) => {
   const estado = req.body?.estado;
   if (!ESTADOS_ANOMALIA.includes(estado)) {
     throw errorHttp(400, `Estado inválido. Use uno de: ${ESTADOS_ANOMALIA.join(", ")}`);
+  }
+  if (req.usuario.rol === "empleado" && estado !== "revisada") {
+    throw errorHttp(403, "Un empleado solo puede marcar anomalías como revisadas");
   }
   res.json(await transacciones.actualizarEstadoAnomalia(req.params.id, estado));
 });

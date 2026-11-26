@@ -1,17 +1,40 @@
 // ── Middleware de autenticación (JWT) ────────────────────────────
 // Dueño: Gómez. Contrato: docs/CONTRATOS.md §2.
 //
-// HORA 0: es un STUB que deja pasar todo (llama a next() sin verificar) para
-// que la app siga funcionando mientras se implementa. app.js ya lo aplica en
-// cada montaje según la matriz de permisos.
+//   Authorization: Bearer <token>
+//        │
+//        ├─ falta o no es "Bearer"      → 401 "Debes iniciar sesión"
+//        ├─ firma inválida o vencido    → 401 "La sesión expiró o no es válida"
+//        ├─ usuario borrado o inactivo  → 401 (mismo mensaje)
+//        └─ ok → req.usuario = { id, email, nombre, rol, clienteCodigo } → next()
 //
-// Implementación esperada:
-//   1. Leer "Authorization: Bearer <token>"; si falta → 401 "Debes iniciar sesión".
-//   2. jwt.verify(token, JWT_SECRET); si falla o expiró → 401 "La sesión expiró o no es válida".
-//   3. Buscar el Usuario por payload.sub; si no existe o activo:false → mismo 401.
-//   4. req.usuario = { id, email, rol, clienteCodigo }; next().
+// Se consulta el usuario en Mongo en cada petición: así, si un admin lo
+// desactiva o le cambia el rol, el cambio aplica de inmediato aunque el
+// token todavía no haya vencido.
+// Express 5 envía al manejador de errores lo que lance esta función async.
 
-// eslint-disable-next-line no-unused-vars
-export function autenticar(req, res, next) {
-  next(); // TODO(Gómez): verificar el token
+import { verificarToken } from "../operacion/tokens.js";
+import Usuario from "../models/Usuario.js";
+import { errorHttp } from "../utils/errorHttp.js";
+
+const SESION_INVALIDA = "La sesión expiró o no es válida";
+
+export async function autenticar(req, res, next) {
+  const [tipo, token] = (req.headers.authorization ?? "").split(" ");
+  if (tipo !== "Bearer" || !token) throw errorHttp(401, "Debes iniciar sesión");
+
+  const payload = verificarToken(token); // null si la firma no cuadra o ya venció
+  if (!payload) throw errorHttp(401, SESION_INVALIDA);
+
+  const usuario = await Usuario.findById(payload.sub).lean();
+  if (!usuario || !usuario.activo) throw errorHttp(401, SESION_INVALIDA);
+
+  req.usuario = {
+    id: String(usuario._id),
+    email: usuario.email,
+    nombre: usuario.nombre,
+    rol: usuario.rol,
+    clienteCodigo: usuario.clienteCodigo ?? null,
+  };
+  next();
 }

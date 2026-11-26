@@ -1,33 +1,92 @@
 // ── Sesión del usuario (login con JWT) ───────────────────────────
 // Dueño: Gómez. Contrato: docs/CONTRATOS.md §2 (sección Frontend).
 //
-// HORA 0: STUB. Simula una sesión abierta con permiso para todo, así la app
-// sigue funcionando y el menú muestra todas las páginas mientras se implementa.
+//   Al abrir la app: ¿hay token en localStorage? → GET /auth/yo
+//        ├─ responde → sesión abierta con ese usuario
+//        └─ 401      → se borra el token (vencido o inválido)
+//   iniciarSesion  → POST /auth/login, guarda token y usuario
+//   cerrarSesion   → borra el token y lleva a /login
+//   Un 401 en cualquier petición (evento "fda:sesion-expirada") cierra la sesión.
 //
-// Implementación esperada:
-//   - Al cargar: leer el token de localStorage (CLAVE_TOKEN) y pedir GET /auth/yo.
-//   - iniciarSesion(email, password): POST /auth/login, guardar token y usuario.
-//   - cerrarSesion(): borrar el token y volver a /login.
-//   - Escuchar window "fda:sesion-expirada" (lo emite api/cliente.js ante un 401).
-//   - tieneRol(...roles): roles.includes(usuario.rol).
+// Ocultar páginas según el rol es solo comodidad: quien hace cumplir los
+// permisos es el backend.
 
-import { createContext, useContext } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { CLAVE_TOKEN, EVENTO_SESION_EXPIRADA, leerToken } from "../api/cliente.js";
+import { iniciarSesion as pedirToken, obtenerUsuarioActual } from "../api/operacion.js";
+import { RUTA_LOGIN } from "../rutas.js";
 
 const AuthContext = createContext(null);
 
+function guardarToken(token) {
+  try {
+    if (token) localStorage.setItem(CLAVE_TOKEN, token);
+    else localStorage.removeItem(CLAVE_TOKEN);
+  } catch {
+    // modo privado sin almacenamiento: la sesión dura lo que la pestaña
+  }
+}
+
 export function AuthProvider({ children }) {
-  // TODO(Gómez): reemplazar por la sesión real.
-  const valor = {
-    usuario: null,
-    token: null,
-    autenticado: true,
-    cargando: false,
-    iniciarSesion: async () => {
-      throw new Error("El inicio de sesión todavía no está implementado");
-    },
-    cerrarSesion: () => {},
-    tieneRol: () => true,
-  };
+  const navegar = useNavigate();
+  const [token, setToken] = useState(() => leerToken());
+  const [usuario, setUsuario] = useState(null);
+  const [cargando, setCargando] = useState(() => Boolean(leerToken()));
+
+  // Con un token guardado, se pregunta al backend quién es (y si sigue vigente).
+  useEffect(() => {
+    if (!token || usuario) return;
+    let activo = true;
+    obtenerUsuarioActual()
+      .then((u) => activo && setUsuario(u))
+      .catch(() => {
+        if (!activo) return;
+        guardarToken(null);
+        setToken(null);
+      })
+      .finally(() => activo && setCargando(false));
+    return () => {
+      activo = false;
+    };
+  }, [token, usuario]);
+
+  const cerrarSesion = useCallback(() => {
+    guardarToken(null);
+    setToken(null);
+    setUsuario(null);
+    setCargando(false);
+    navegar(RUTA_LOGIN, { replace: true });
+  }, [navegar]);
+
+  // api/cliente.js avisa cuando el backend responde 401.
+  useEffect(() => {
+    window.addEventListener(EVENTO_SESION_EXPIRADA, cerrarSesion);
+    return () => window.removeEventListener(EVENTO_SESION_EXPIRADA, cerrarSesion);
+  }, [cerrarSesion]);
+
+  const iniciarSesion = useCallback(async (email, password) => {
+    const respuesta = await pedirToken(email, password);
+    guardarToken(respuesta.token);
+    setToken(respuesta.token);
+    setUsuario(respuesta.usuario);
+    setCargando(false);
+    return respuesta.usuario;
+  }, []);
+
+  const valor = useMemo(
+    () => ({
+      usuario,
+      token,
+      autenticado: Boolean(token && usuario),
+      cargando,
+      iniciarSesion,
+      cerrarSesion,
+      actualizarUsuario: setUsuario,
+      tieneRol: (...roles) => Boolean(usuario && roles.includes(usuario.rol)),
+    }),
+    [usuario, token, cargando, iniciarSesion, cerrarSesion]
+  );
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
 }
 

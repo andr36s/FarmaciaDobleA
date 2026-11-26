@@ -5,9 +5,9 @@
 // 3. Genera 200 clientes con faker.
 // 4. Genera los pedidos de los últimos 30 días con tendencia creciente
 //    (para la regresión lineal) y 15 pedidos pendientes de hoy (para la cola).
-// 5. Proyecto final: categorías, stock, canal de los pedidos y usuarios de
-//    demo con contraseña (docs/CONTRATOS.md §2). Las facturas y los pagos los
-//    agrega Gómez en generarFacturasYPagos().
+// 5. Proyecto final: categorías, stock, canal de los pedidos, usuarios de
+//    demo con contraseña (docs/CONTRATOS.md §2), facturas y pagos con hash
+//    encadenado, y unos clientes con errores para el módulo de Calidad.
 
 import { fakerES as faker } from "@faker-js/faker";
 import bcrypt from "bcryptjs";
@@ -26,6 +26,8 @@ import Categoria from "../models/Categoria.js";
 import Factura from "../models/Factura.js";
 import Pago from "../models/Pago.js";
 import Contador from "../models/Contador.js";
+import { encadenar, HASH_INICIAL } from "../integridad/cadena.js";
+import { calcularTotales, correoInterno } from "../operacion/facturas.js";
 
 const TOTAL_CLIENTES = 200;
 const STOCK_MIN = 40;
@@ -183,15 +185,129 @@ async function crearUsuariosDemo() {
   return Usuario.insertMany(usuarios);
 }
 
+// Facturación de demo. empleado2 descuenta y anula bastante más que
+// empleado1: los perfiles de Simple Statistics deben poder detectarlo
+// (ANULACIONES_EXCESIVAS). Probabilidades por empleado:
+const PERFIL_EMPLEADO = {
+  "empleado1@farmaciadoblea.co": { peso: 6, descuento: 0.08, anulacion: 0.02, rango: [5, 10] },
+  "empleado2@farmaciadoblea.co": { peso: 4, descuento: 0.25, anulacion: 0.12, rango: [10, 20] },
+};
+const MOTIVOS_ANULACION = [
+  "Error en el valor facturado",
+  "El cliente devolvió los productos",
+  "Factura duplicada por error",
+  "Cambio de datos del cliente",
+];
+const METODOS_SEED = [
+  { value: "Efectivo", weight: 4 },
+  { value: "Tarjeta", weight: 3 },
+  { value: "Nequi", weight: 2 },
+  { value: "Daviplata", weight: 1 },
+  { value: "Transferencia", weight: 1 },
+];
+const SIN_PAGAR = 0.1; // facturas del último día que quedan con saldo
+
 /**
- * TODO(Gómez): facturas (consecutivo, IVA, descuentos, algunas anuladas) y
- * pagos con hash encadenado para los pedidos entregados. Solorzano necesita
- * anulaciones y descuentos por empleado para los perfiles de Simple Statistics.
- * @returns {{ facturas: number, pagos: number }}
+ * Una factura por pedido entregado (en orden de fecha) y un pago por cada
+ * factura vigente, con sus dos cadenas de hash (integridad/cadena.js).
+ * Los pedidos "web" no tienen empleado. Los pagos del seed no crean
+ * transacciones (idTxn null): seedTransacciones.js genera las suyas aparte.
  */
-// eslint-disable-next-line no-unused-vars
 async function generarFacturasYPagos(pedidos, usuarios) {
-  return { facturas: 0, pagos: 0 };
+  const empleados = usuarios.filter((u) => u.rol === "empleado");
+  const emailCliente = new Map(usuarios.filter((u) => u.clienteCodigo).map((u) => [u.clienteCodigo, u.email]));
+  const pesos = empleados.map((u) => ({ value: u, weight: PERFIL_EMPLEADO[u.email]?.peso ?? 1 }));
+  const haceUnDia = Date.now() - 24 * MS_HORA;
+
+  const facturas = [];
+  const pagos = [];
+  let hashFactura = HASH_INICIAL;
+  let hashPago = HASH_INICIAL;
+
+  for (const pedido of pedidos.filter((p) => p.estado === "entregado")) {
+    const empleado = pedido.canal === "web" ? null : faker.helpers.weightedArrayElement(pesos);
+    const perfil = PERFIL_EMPLEADO[empleado?.email] ?? { descuento: 0.05, anulacion: 0.01, rango: [5, 10] };
+    const porcentaje = Math.random() < perfil.descuento ? aleatorio(...perfil.rango) : 0;
+    const fecha = new Date(pedido.fechaCreacion.getTime() + aleatorio(1, 20) * 60 * 1000);
+
+    const factura = encadenar(
+      "facturas",
+      {
+        numero: facturas.length + 1,
+        pedidoCodigo: pedido.codigo,
+        usuarioEmail: emailCliente.get(pedido.clienteCodigo) ?? correoInterno(pedido.clienteCodigo),
+        empleadoId: empleado?._id ?? null,
+        ...calcularTotales(pedido.total, Math.round((pedido.total * porcentaje) / 100)),
+        fecha,
+      },
+      hashFactura
+    );
+    hashFactura = factura.hash;
+
+    // La anulación no se firma: se agrega después de encadenar.
+    if (empleado && Math.random() < perfil.anulacion) {
+      Object.assign(factura, {
+        anulada: true,
+        motivoAnulacion: faker.helpers.arrayElement(MOTIVOS_ANULACION),
+        anuladaPor: empleado._id,
+      });
+    }
+    facturas.push(factura);
+
+    const quedaPendiente = fecha.getTime() > haceUnDia && Math.random() < SIN_PAGAR;
+    if (factura.anulada || quedaPendiente) continue;
+    const pago = encadenar(
+      "pagos",
+      {
+        numero: pagos.length + 1,
+        facturaNumero: factura.numero,
+        metodo: faker.helpers.weightedArrayElement(METODOS_SEED),
+        valor: factura.total,
+        comprobante: "",
+        fecha: new Date(fecha.getTime() + aleatorio(0, 10) * 60 * 1000),
+        idTxn: null,
+      },
+      hashPago
+    );
+    hashPago = pago.hash;
+    pagos.push(pago);
+  }
+
+  await Factura.insertMany(facturas);
+  await Pago.insertMany(pagos);
+  // Los consecutivos siguen desde el último número usado.
+  await Contador.insertMany([
+    { _id: "factura", valor: facturas.length },
+    { _id: "pago", valor: pagos.length },
+  ]);
+  return {
+    facturas: facturas.length,
+    anuladas: facturas.filter((f) => f.anulada).length,
+    pagos: pagos.length,
+  };
+}
+
+/**
+ * Clientes con errores típicos de digitación, para el módulo de Calidad
+ * (Solorzano): espacios y mayúsculas sobrantes, teléfonos mal escritos,
+ * nombres vacíos, comunas que no existen y duplicados de clientes reales.
+ * Se crean después de los pedidos, así que ningún pedido los usa.
+ */
+function clientesSucios(clientes) {
+  const base = clientes.length;
+  const [a, b] = clientes;
+  const sucios = [
+    { nombre: "  maría   fernanda  lópez ", telefono: "3001234567", comuna: "belen" },
+    { nombre: "JUAN CAMILO RESTREPO", telefono: "300-555-1212", comuna: "laureles" },
+    { nombre: "carlos  ARANGO", telefono: "(310) 444 9988", comuna: "poblado" },
+    { nombre: "   ", telefono: "312 000 1111", comuna: "robledo" },
+    { nombre: "Luisa Gómez", telefono: "12345", comuna: "america" },
+    { nombre: "Pedro Pérez", telefono: "315 222 3333", comuna: "medellin" },
+    { nombre: "Ana   Ruiz", telefono: "+57 320 111 2222", comuna: "Laureles " },
+    { nombre: a.nombre, telefono: a.telefono, comuna: a.comuna }, // duplicado exacto
+    { nombre: ` ${b.nombre.toUpperCase()} `, telefono: b.telefono.replace(/ /g, ""), comuna: b.comuna }, // duplicado sucio
+  ];
+  return sucios.map((c, i) => ({ codigo: base + i + 1, ...c }));
 }
 
 async function ejecutarSeed() {
@@ -223,10 +339,13 @@ async function ejecutarSeed() {
 
   const { pedidos, pedidosPorDia } = generarPedidos(clientes);
   await Pedido.insertMany(pedidos);
+  const sucios = clientesSucios(clientes);
+  await Cliente.insertMany(sucios);
 
   console.log("🔐 Creando usuarios de demo...");
   const usuarios = await crearUsuariosDemo();
-  const { facturas, pagos } = await generarFacturasYPagos(pedidos, usuarios);
+  console.log("🧾 Generando facturas y pagos encadenados...");
+  const { facturas, anuladas, pagos } = await generarFacturasYPagos(pedidos, usuarios);
 
   const entregados = pedidos.filter((p) => p.estado === "entregado").length;
   const pendientes = pedidos.length - entregados;
@@ -237,7 +356,7 @@ async function ejecutarSeed() {
   console.log(`Productos:           ${PRODUCTOS.length}`);
   console.log(`Comunas (nodos):     ${NODOS.length}`);
   console.log(`Vías (aristas):      ${ARISTAS.length}`);
-  console.log(`Clientes:            ${clientes.length}`);
+  console.log(`Clientes:            ${clientes.length} + ${sucios.length} con errores (para Calidad)`);
   console.log(`Pedidos totales:     ${pedidos.length}`);
   console.log(`  • Entregados:      ${entregados} (últimos ${DIAS_HISTORICOS} días)`);
   console.log(`  • Pendientes hoy:  ${pendientes} (llenan la cola)`);
@@ -248,7 +367,7 @@ async function ejecutarSeed() {
     `Usuarios demo:       ${usuarios.length} (${porRol("admin")} admin, ` +
       `${porRol("empleado")} empleados, ${porRol("cliente")} clientes; claves en docs/CONTRATOS.md)`
   );
-  console.log(`Facturas / pagos:    ${facturas} / ${pagos}`);
+  console.log(`Facturas / pagos:    ${facturas} (${anuladas} anuladas) / ${pagos}`);
   console.log(
     `Config:              sede=${CONFIG_POR_DEFECTO.sede}, ` +
       `${CONFIG_POR_DEFECTO.rendimientoKmL} km/L, $${CONFIG_POR_DEFECTO.precioLitroCOP}/L`

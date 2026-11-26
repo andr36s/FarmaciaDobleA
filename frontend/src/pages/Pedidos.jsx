@@ -9,8 +9,17 @@ import {
   obtenerProductos,
   obtenerGrafo,
 } from "../api/cliente.js";
+import { cancelarPedidoPendiente } from "../api/operacion.js";
+import { useAuth } from "../auth/AuthContext.jsx";
 import { pesos, fechaHora, fechaCorta, entero } from "../utils/formato.js";
 import BannerActividad from "../components/BannerActividad.jsx";
+
+// Canales que puede elegir el personal (el cliente siempre compra por "web").
+const CANALES = [
+  { valor: "domicilio", texto: "Domicilio (entra a la cola)" },
+  { valor: "telefono", texto: "Teléfono (entra a la cola)" },
+  { valor: "tienda", texto: "Tienda (se entrega en el mostrador)" },
+];
 
 const ESTADOS = [
   { valor: "", texto: "Todos" },
@@ -27,21 +36,25 @@ const REQUISITOS = [
 ];
 
 export default function Pedidos() {
+  const { tieneRol } = useAuth();
+  const esPersonal = tieneRol("admin", "empleado");
   const [clientes, setClientes] = useState([]);
   const [productos, setProductos] = useState([]);
   const [comunas, setComunas] = useState({}); // id → nombre
   const [error, setError] = useState(null);
   const [recarga, setRecarga] = useState(0); // al crear un pedido se refresca la lista
 
+  // El cliente no puede ver la lista de clientes ni el grafo: solo el catálogo.
   useEffect(() => {
-    Promise.all([obtenerClientes(), obtenerProductos(), obtenerGrafo()])
+    const vacio = Promise.resolve(null);
+    Promise.all([esPersonal ? obtenerClientes() : vacio, obtenerProductos(), esPersonal ? obtenerGrafo() : vacio])
       .then(([c, p, g]) => {
-        setClientes(c);
+        setClientes(c ?? []);
         setProductos(p);
-        setComunas(Object.fromEntries(g.nodos.map((n) => [n.id, n.nombre])));
+        if (g) setComunas(Object.fromEntries(g.nodos.map((n) => [n.id, n.nombre])));
       })
       .catch((e) => setError(e.message));
-  }, []);
+  }, [esPersonal]);
 
   const nombreCliente = useMemo(
     () => Object.fromEntries(clientes.map((c) => [c.codigo, c.nombre])),
@@ -52,25 +65,36 @@ export default function Pedidos() {
     <section>
       <header className="encabezado">
         <div>
-          <h1>Pedidos</h1>
-          <p className="texto-suave">Buscar por código, registrar un pedido nuevo y consultar el historial.</p>
+          <h1>{esPersonal ? "Pedidos" : "Mis pedidos"}</h1>
+          <p className="texto-suave">
+            {esPersonal
+              ? "Buscar por código, registrar un pedido nuevo y consultar el historial."
+              : "Haz un pedido a domicilio y sigue su estado."}
+          </p>
         </div>
       </header>
 
-      <BannerActividad actividad={2} requisitos={REQUISITOS} />
+      {esPersonal && <BannerActividad actividad={2} requisitos={REQUISITOS} />}
 
       {error && <div className="aviso aviso-error">{error}</div>}
 
-      <Buscador comunas={comunas} nombreCliente={nombreCliente} />
+      {esPersonal && <Buscador comunas={comunas} nombreCliente={nombreCliente} />}
 
       <div className="pedidos-grid">
         <FormularioPedido
+          esPersonal={esPersonal}
           clientes={clientes}
           productos={productos}
           comunas={comunas}
           alCrear={() => setRecarga((r) => r + 1)}
         />
-        <ListaPedidos recarga={recarga} comunas={comunas} nombreCliente={nombreCliente} />
+        <ListaPedidos
+          esPersonal={esPersonal}
+          recarga={recarga}
+          alCambiar={() => setRecarga((r) => r + 1)}
+          comunas={comunas}
+          nombreCliente={nombreCliente}
+        />
       </div>
     </section>
   );
@@ -188,8 +212,9 @@ function Buscador({ comunas, nombreCliente }) {
 }
 
 // ── Formulario para registrar un pedido (entra al final de la cola) ──
-function FormularioPedido({ clientes, productos, comunas, alCrear }) {
+function FormularioPedido({ esPersonal, clientes, productos, comunas, alCrear }) {
   const [clienteCodigo, setClienteCodigo] = useState("");
+  const [canal, setCanal] = useState("domicilio");
   const [items, setItems] = useState([{ productoCodigo: "", cantidad: 1 }]);
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -197,7 +222,7 @@ function FormularioPedido({ clientes, productos, comunas, alCrear }) {
   const precio = useMemo(() => Object.fromEntries(productos.map((p) => [p.codigo, p.precio])), [productos]);
   const total = items.reduce((s, it) => s + (precio[it.productoCodigo] ?? 0) * (Number(it.cantidad) || 0), 0);
   const cliente = clientes.find((c) => c.codigo === Number(clienteCodigo));
-  const valido = cliente && items.every((it) => it.productoCodigo && Number(it.cantidad) >= 1);
+  const valido = (cliente || !esPersonal) && items.every((it) => it.productoCodigo && Number(it.cantidad) >= 1);
 
   const cambiarItem = (i, campo, valor) =>
     setItems((lista) => lista.map((it, k) => (k === i ? { ...it, [campo]: valor } : it)));
@@ -208,12 +233,16 @@ function FormularioPedido({ clientes, productos, comunas, alCrear }) {
     setAviso(null);
     try {
       const r = await crearPedido({
-        clienteCodigo: Number(clienteCodigo),
+        clienteCodigo: esPersonal ? Number(clienteCodigo) : undefined,
+        canal: esPersonal ? canal : undefined,
         items: items.map((it) => ({ productoCodigo: Number(it.productoCodigo), cantidad: Number(it.cantidad) })),
       });
       setAviso({
         tipo: "exito",
-        texto: `Pedido #${r.pedido.codigo} creado por ${pesos(r.pedido.total)}. Quedó de ${r.posicionEnCola} en la cola.`,
+        texto:
+          r.posicionEnCola === null
+            ? `Venta #${r.pedido.codigo} por ${pesos(r.pedido.total)} entregada en tienda.`
+            : `Pedido #${r.pedido.codigo} creado por ${pesos(r.pedido.total)}. Quedó de ${r.posicionEnCola} en la cola.`,
       });
       setItems([{ productoCodigo: "", cantidad: 1 }]);
       alCrear();
@@ -231,6 +260,17 @@ function FormularioPedido({ clientes, productos, comunas, alCrear }) {
         <span className="texto-suave">Se encola al final</span>
       </div>
 
+      {esPersonal && (
+        <label className="etiqueta-campo">
+          Canal
+          <select className="campo" value={canal} onChange={(e) => setCanal(e.target.value)}>
+            {CANALES.map((c) => (
+              <option key={c.valor} value={c.valor}>{c.texto}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {esPersonal && (
       <label className="etiqueta-campo">
         Cliente
         <select className="campo" value={clienteCodigo} onChange={(e) => setClienteCodigo(e.target.value)} required>
@@ -242,7 +282,9 @@ function FormularioPedido({ clientes, productos, comunas, alCrear }) {
           ))}
         </select>
       </label>
+      )}
       {cliente && <p className="texto-suave">📍 Se entregará en {comunas[cliente.comuna] ?? cliente.comuna}</p>}
+      {!esPersonal && <p className="texto-suave">📍 Se entregará en la dirección de tu cuenta.</p>}
 
       <span className="etiqueta-campo">Productos</span>
       {items.map((it, i) => (
@@ -256,8 +298,8 @@ function FormularioPedido({ clientes, productos, comunas, alCrear }) {
           >
             <option value="">Producto…</option>
             {productos.map((p) => (
-              <option key={p.codigo} value={p.codigo}>
-                {p.nombre} ({pesos(p.precio)})
+              <option key={p.codigo} value={p.codigo} disabled={p.stock === 0}>
+                {p.nombre} ({pesos(p.precio)}){p.stock === 0 ? " — agotado" : ""}
               </option>
             ))}
           </select>
@@ -304,8 +346,20 @@ function FormularioPedido({ clientes, productos, comunas, alCrear }) {
 }
 
 // ── Listado de pedidos con filtro por estado ──
-function ListaPedidos({ recarga, comunas, nombreCliente }) {
+function ListaPedidos({ esPersonal, recarga, alCambiar, comunas, nombreCliente }) {
   const [estado, setEstado] = useState("");
+  const [aviso, setAviso] = useState(null);
+
+  async function cancelar(codigo) {
+    if (!confirm(`¿Cancelar el pedido #${codigo}? Los productos vuelven al inventario.`)) return;
+    try {
+      await cancelarPedidoPendiente(codigo);
+      setAviso({ tipo: "exito", texto: `Pedido #${codigo} cancelado` });
+      alCambiar();
+    } catch (e) {
+      setAviso({ tipo: "error", texto: e.message });
+    }
+  }
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
 
@@ -331,6 +385,7 @@ function ListaPedidos({ recarga, comunas, nombreCliente }) {
         </select>
       </div>
       {error && <div className="aviso aviso-error">{error}</div>}
+      {aviso && <div className={`aviso aviso-${aviso.tipo}`}>{aviso.texto}</div>}
       {!datos && !error && <p className="cargando">Cargando pedidos…</p>}
       {datos && (
         <>
@@ -342,22 +397,32 @@ function ListaPedidos({ recarga, comunas, nombreCliente }) {
               <thead>
                 <tr>
                   <th>Código</th>
-                  <th>Cliente</th>
-                  <th>Comuna</th>
+                  {esPersonal && <th>Cliente</th>}
+                  {esPersonal && <th>Comuna</th>}
+                  <th>Canal</th>
                   <th className="derecha">Total</th>
                   <th>Estado</th>
                   <th>Fecha</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
                 {datos.pedidos.map((p) => (
                   <tr key={p.codigo}>
                     <td><strong>#{p.codigo}</strong></td>
-                    <td>{nombreCliente[p.clienteCodigo] ?? p.clienteCodigo}</td>
-                    <td>{comunas[p.comunaDestino] ?? p.comunaDestino}</td>
+                    {esPersonal && <td>{nombreCliente[p.clienteCodigo] ?? p.clienteCodigo}</td>}
+                    {esPersonal && <td>{comunas[p.comunaDestino] ?? p.comunaDestino}</td>}
+                    <td className="texto-suave">{p.canal ?? "domicilio"}</td>
                     <td className="derecha">{pesos(p.total)}</td>
                     <td><EstadoPedido estado={p.estado} /></td>
                     <td className="texto-suave">{fechaCorta(p.fechaCreacion)}</td>
+                    <td>
+                      {p.estado === "pendiente" && (
+                        <button type="button" className="boton boton-pequeno boton-secundario" onClick={() => cancelar(p.codigo)}>
+                          Cancelar
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

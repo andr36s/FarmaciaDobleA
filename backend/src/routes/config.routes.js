@@ -2,6 +2,7 @@ import { Router } from "express";
 import Config from "../models/Config.js";
 import * as despacho from "../servicios/despacho.js";
 import { errorHttp } from "../utils/errorHttp.js";
+import { autorizar } from "../middlewares/autorizar.js";
 
 const router = Router();
 
@@ -10,9 +11,9 @@ router.get("/", async (req, res) => {
   res.json(await Config.obtener());
 });
 
-// PUT /api/config  body: { rendimientoKmL?, precioLitroCOP?, sede? }
+// PUT /api/config  (solo admin)  body: { rendimientoKmL?, precioLitroCOP?, sede? }
 // Solo se actualizan los campos enviados. Aplica a las próximas entregas.
-router.put("/", async (req, res) => {
+router.put("/", autorizar("admin"), async (req, res) => {
   const { rendimientoKmL, precioLitroCOP, sede } = req.body ?? {};
   const cambios = {};
 
